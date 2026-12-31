@@ -148,7 +148,9 @@ class GlassPainter internal constructor(private val layer: GraphicsLayer?) {
         )
         clipPath(path) {
             drawPath(path, sheen(0.62f), pane.amount, Stroke(2 * 1.2.dp.toPx()))
-            for (i in 1..3) drawPath(path, sheen(0.09f), pane.amount, Stroke(2 * i * 2.5.dp.toPx()))
+            // Pendar ke dalam: banyak lapis tipis supaya tidak tampak bertingkat.
+            val soft = sheen(0.026f)
+            for (i in 1..9) drawPath(path, soft, pane.amount, Stroke(2 * i * 0.9.dp.toPx()))
         }
     }
 
