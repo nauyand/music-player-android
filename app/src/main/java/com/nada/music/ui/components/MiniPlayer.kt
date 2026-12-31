@@ -44,8 +44,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val isPlaying by player.isPlaying.collectAsState()
     val isBuffering by player.isBuffering.collectAsState()
     val current = song ?: return
-    val (position, duration) = rememberPlaybackPosition()
-    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val playback = rememberPlaybackPosition()
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(22.dp)
 
@@ -62,7 +61,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                 drawLine(
                     accent,
                     start = Offset(16.dp.toPx(), y),
-                    end = Offset(16.dp.toPx() + (size.width - 32.dp.toPx()) * progress, y),
+                    end = Offset(16.dp.toPx() + (size.width - 32.dp.toPx()) * playback.value.fraction, y),
                     strokeWidth = 2.dp.toPx(),
                     cap = StrokeCap.Round,
                 )

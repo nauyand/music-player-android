@@ -71,7 +71,7 @@ import com.nada.music.ui.components.SongRow
 import com.nada.music.audio.AppVolume
 import com.nada.music.audio.AudioSettingsStore
 import com.nada.music.ui.glass.ArtworkBackdrop
-import com.nada.music.ui.glass.ArtworkColors
+import com.nada.music.ui.glass.ArtworkColorsState
 import com.nada.music.ui.glass.GlassDarkTheme
 import com.nada.music.ui.glass.glass
 import androidx.compose.foundation.clickable
@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
 private enum class PlayerPanel { Artwork, Lyrics, Queue }
 
 @Composable
-fun PlayerScreen(colors: ArtworkColors, onClose: () -> Unit, onOpenEffects: () -> Unit) {
+fun PlayerScreen(colors: ArtworkColorsState, onClose: () -> Unit, onOpenEffects: () -> Unit) {
     val song by LocalPlayer.current.currentSong.collectAsState()
     GlassDarkTheme(colors) {
         Box(Modifier.fillMaxSize()) {
@@ -108,7 +108,6 @@ private fun PlayerContent(onClose: () -> Unit, onOpenEffects: () -> Unit) {
     if (current == null) return
 
     var panel by rememberSaveable { mutableStateOf(PlayerPanel.Artwork) }
-    val (position, duration) = rememberPlaybackPosition()
 
     Column(
         Modifier
@@ -148,7 +147,7 @@ private fun PlayerContent(onClose: () -> Unit, onOpenEffects: () -> Unit) {
                 }
                 PlayerPanel.Lyrics -> Box(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
-                ) { LyricsView(current, position) }
+                ) { LyricsView(current) }
                 PlayerPanel.Queue -> Box(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
                 ) { QueueView() }
@@ -156,7 +155,7 @@ private fun PlayerContent(onClose: () -> Unit, onOpenEffects: () -> Unit) {
         }
 
         SongInfo(current)
-        SeekBar(position, duration, onSeek = player::seekTo)
+        SeekBar(onSeek = player::seekTo)
         Controls()
         AppVolumeRow()
 
@@ -215,9 +214,11 @@ private fun SongInfo(song: Song) {
 }
 
 @Composable
-private fun SeekBar(position: Long, duration: Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(onSeek: (Long) -> Unit) {
+    val playback by rememberPlaybackPosition()
+    val duration = playback.duration
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val fraction = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val fraction = dragging ?: playback.fraction
 
     Column(Modifier.padding(horizontal = 24.dp)) {
         Slider(
@@ -230,7 +231,7 @@ private fun SeekBar(position: Long, duration: Long, onSeek: (Long) -> Unit) {
             enabled = duration > 0,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val shown = dragging?.let { (it * duration).toLong() } ?: position
+            val shown = dragging?.let { (it * duration).toLong() } ?: playback.position
             Text(formatDuration(shown / 1000), style = MaterialTheme.typography.bodySmall)
             Text(
                 if (duration > 0) formatDuration(duration / 1000) else "--:--",

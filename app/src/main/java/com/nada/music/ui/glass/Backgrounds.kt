@@ -26,7 +26,7 @@ import coil.request.ImageRequest
  * dari warna cover lagu yang sedang diputar. Permukaan kaca jadi terlihat hidup.
  */
 @Composable
-fun AmbientBackground(colors: ArtworkColors, modifier: Modifier = Modifier) {
+fun AmbientBackground(artwork: ArtworkColorsState, modifier: Modifier = Modifier) {
     val bg = MaterialTheme.colorScheme.background
     val dark = bg.luminance() < 0.5f
     val strength = if (dark) 0.55f else 0.35f
@@ -35,6 +35,7 @@ fun AmbientBackground(colors: ArtworkColors, modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(bg)
             .drawBehind {
+                val colors = artwork.current
                 drawRect(
                     Brush.verticalGradient(
                         0f to lerp(bg, colors.dark, strength + 0.15f),
@@ -70,8 +71,8 @@ fun AmbientBackground(colors: ArtworkColors, modifier: Modifier = Modifier) {
  * Android < 12 tidak mendukung Modifier.blur.
  */
 @Composable
-fun ArtworkBackdrop(url: String?, colors: ArtworkColors) {
-    Box(Modifier.fillMaxSize().background(lerp(Color.Black, colors.dark, 0.6f))) {
+fun ArtworkBackdrop(url: String?, colors: ArtworkColorsState) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(lerp(Color.Black, colors.current.dark, 0.6f)) }) {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current).data(url).size(24).build(),
             contentDescription = null,
