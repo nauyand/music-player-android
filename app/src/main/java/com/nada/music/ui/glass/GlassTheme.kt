@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.lerp
  * teks putih, aksen dari warna cover.
  */
 @Composable
-fun GlassDarkTheme(colors: ArtworkColors, content: @Composable () -> Unit) {
-    val accent = lerp(colors.vibrant, Color.White, 0.25f)
+fun GlassDarkTheme(colors: ArtworkColorsState, content: @Composable () -> Unit) {
+    val accent = lerp(colors.target.vibrant, Color.White, 0.25f)
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = accent,

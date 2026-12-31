@@ -12,6 +12,12 @@ Dibuat dengan Kotlin, Jetpack Compose, Media3 (ExoPlayer), Room, dan NewPipeExtr
   Hanya lagu yang masuk: podcast, wawancara, siaran langsung, Shorts, dan video lebih dari 12 menit
   disaring keluar (`data/youtube/MusicOnlyFilter.kt`). Pengecualian: DJ remix, mix, nonstop, breakbeat,
   dan sejenisnya boleh sampai 90 menit.
+- **Acak pintar** (ketuk tombol acak dua kali): lagu berikutnya campuran riwayat, favorit, dan lagu terkait dari
+  penyanyi lain, bukan sisa hasil pencarian. Satu penyanyi paling banyak dua lagu setiap 10 lagu tambahan.
+- **Volume aplikasi**: slider di layar pemutar mengatur volume Nautify saja, terpisah dari volume media HP.
+  Yang terdengar adalah volume media × volume aplikasi.
+- **Lagu tidak terlewat diam-diam**: saat internet putus, lagu menunggu lalu lanjut sendiri. URL yang ditolak dan
+  cache yang rusak diambil ulang. Kalau lagunya memang tidak tersedia, alasannya tampil di layar pemutar.
 - **Playlist & favorit lokal**: buat, ganti nama, dan hapus playlist; tandai lagu favorit. Riwayat dan
   "paling sering diputar" tersimpan di database lokal (Room).
 - **Jarvis (asisten suara)**: ketuk ikon mikrofon di beranda, lalu ucapkan "Jarvis" diikuti perintah.
@@ -39,11 +45,16 @@ Dibuat dengan Kotlin, Jetpack Compose, Media3 (ExoPlayer), Room, dan NewPipeExtr
   - Lagu lokal bisa dimasukkan ke playlist, favorit, dan antrean bersama lagu YouTube. Lirik tetap dicari dari LRCLIB.
 - **Refresh rate maksimal**: aplikasi meminta layar berjalan di 90/120/144 Hz kalau HP mendukung.
 - **Cache audio** 512 MB, jadi lagu yang sering diputar tidak diunduh ulang.
-- **UI kaca ala iOS**:
-  - dock mengambang (mini player + tab bar) dari kaca buram, dengan kilau pantulan dan tepi berkilau;
-  - latar ambient yang warnanya mengikuti cover lagu;
-  - layar pemutar berlatar cover yang dibuat buram.
-  - Blur asli aktif di Android 12+; versi lama memakai kaca transparan.
+- **UI kaca cair 1 mm**:
+  - mini player dan bilah tab dari kaca bertepi cembung seperti tetesan air: isi di baliknya terbias di tepi,
+    dan kilaunya memudar di sepanjang tepi;
+  - latar ambient yang warnanya mengikuti cover lagu.
+  - Pembiasan aktif di Android 13+, blur saja di Android 12, dan kaca gelap transparan di versi lama.
+- **Animasi yang mengikuti jari dan musik**:
+  - mini player memuai menjadi layar pemutar (ketuk, atau tarik ke atas dan ke bawah);
+  - sampul berputar 3D saat ganti lagu, dan bisa digeser kiri/kanan;
+  - tombol putar, sampul, dan garis waktu berdenyut mengikuti bass lagu yang sedang terdengar.
+  - Cara memakai gerakan dan kaca ini di aplikasi lain: [docs/PANDUAN-ANIMASI.md](docs/PANDUAN-ANIMASI.md).
 - **Efek Audio** (tombol ⚙︎ di layar pemutar):
   - **Kecepatan** 0.5x–2x dan **nada (pitch)** −12 sampai +12 semitone, dengan preset Slowed,
     Slowed + Reverb, Nightcore, dan Sped Up.

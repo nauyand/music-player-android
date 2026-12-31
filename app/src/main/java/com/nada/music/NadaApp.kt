@@ -4,6 +4,7 @@ import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import com.nada.music.audio.AppVolume
 import com.nada.music.audio.AudioSettingsStore
 import com.nada.music.data.MusicRepository
 import com.nada.music.data.db.AppDatabase
@@ -42,6 +43,7 @@ class NadaApp : Application(), ImageLoaderFactory {
         )
 
         AudioSettingsStore.init(this)
+        AppVolume.init(this)
         com.nada.music.playback.SmartShuffle.load(this)
 
         val db = AppDatabase.create(this)

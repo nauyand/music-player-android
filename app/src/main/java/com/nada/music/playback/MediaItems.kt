@@ -26,8 +26,15 @@ object SongUri {
 }
 
 private const val EXTRA_DURATION = "nada.duration"
+private const val EXTRA_FILLER = "nada.filler"
+private const val EXTRA_UP_NEXT = "nada.upNext"
 
-fun Song.toMediaItem(): MediaItem =
+/**
+ * @param filler true untuk lagu yang masuk antrean tanpa dipilih pengguna: tambahan radio, atau hasil
+ *   pencarian lain di sekitar lagu yang diketuk. Acak pintar boleh membuang dan menggantinya.
+ * @param upNext true untuk lagu dari menu "Putar berikutnya", supaya tetap didahulukan saat acak aktif.
+ */
+fun Song.toMediaItem(filler: Boolean = false, upNext: Boolean = false): MediaItem =
     MediaItem.Builder()
         .setMediaId(id)
         .setUri(SongUri.of(id))
@@ -39,10 +46,20 @@ fun Song.toMediaItem(): MediaItem =
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                .setExtras(Bundle().apply { putLong(EXTRA_DURATION, durationSec) })
+                .setExtras(
+                    Bundle().apply {
+                        putLong(EXTRA_DURATION, durationSec)
+                        putBoolean(EXTRA_FILLER, filler)
+                        putBoolean(EXTRA_UP_NEXT, upNext)
+                    },
+                )
                 .build(),
         )
         .build()
+
+val MediaItem.isFiller: Boolean get() = mediaMetadata.extras?.getBoolean(EXTRA_FILLER) == true
+
+val MediaItem.isUpNext: Boolean get() = mediaMetadata.extras?.getBoolean(EXTRA_UP_NEXT) == true
 
 fun MediaItem.toSong(): Song =
     Song(

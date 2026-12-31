@@ -58,6 +58,7 @@ import com.nada.music.data.Song
 import com.nada.music.data.importer.PlaylistLink
 import com.nada.music.data.importer.VideoLink
 import com.nada.music.data.youtube.YouTubeMusic
+import com.nada.music.playback.PlayerConnection
 import com.nada.music.ui.SharedLink
 import com.nada.music.ui.LocalPlayer
 import com.nada.music.ui.components.EmptyState
@@ -251,7 +252,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
         val s = state
         if (s is SearchState.Results && s.autoPlay) {
             vm.autoPlayHandled()
-            if (s.songs.isNotEmpty()) player.playSongs(s.songs, 0)
+            if (s.songs.isNotEmpty()) player.playResult(s, 0)
         }
     }
 
@@ -262,7 +263,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .glass(shape = RoundedCornerShape(28.dp))
+                .glass(radius = 28.dp)
                 .focusRequester(focusRequester),
             placeholder = { Text("Cari lagu, artis, atau tempel link YouTube") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -364,7 +365,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
                         results = s,
                         currentSongId = currentSong?.id,
                         contentPadding = contentPadding,
-                        onPlay = { index -> player.playSongs(s.songs, index) },
+                        onPlay = { index -> player.playResult(s, index) },
                         onLoadMore = vm::loadMore,
                     )
                 }
@@ -372,6 +373,10 @@ fun SearchScreen(contentPadding: PaddingValues) {
         }
     }
 }
+
+/** Isi link playlist diputar utuh; hasil pencarian hanya memutar lagu yang dipilih (lihat [PlayerConnection.playFromResults]). */
+private fun PlayerConnection.playResult(results: SearchState.Results, index: Int) =
+    if (results.fromLink) playSongs(results.songs, index) else playFromResults(results.songs, index)
 
 @Composable
 private fun ResultsList(

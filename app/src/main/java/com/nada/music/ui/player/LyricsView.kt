@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -37,7 +38,7 @@ private sealed interface LyricsState {
 }
 
 @Composable
-fun LyricsView(song: Song, positionMs: Long, modifier: Modifier = Modifier) {
+fun LyricsView(song: Song, modifier: Modifier = Modifier) {
     val repository = LocalRepository.current
     val state by produceState<LyricsState>(LyricsState.Loading, song.id) {
         value = LyricsState.Loading
@@ -60,18 +61,20 @@ fun LyricsView(song: Song, positionMs: Long, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                 )
-                is Lyrics.Synced -> SyncedLyrics(lyrics, positionMs)
+                is Lyrics.Synced -> SyncedLyrics(lyrics)
             }
         }
     }
 }
 
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics.Synced, positionMs: Long) {
+private fun SyncedLyrics(lyrics: Lyrics.Synced) {
     val player = LocalPlayer.current
     val lines = lyrics.lines
-    val activeIndex = remember(positionMs, lines) {
-        lines.indexOfLast { it.timeMs <= positionMs + 300 }.coerceAtLeast(0)
+    val playback = rememberPlaybackPosition()
+    // Daftar hanya disusun ulang saat barisnya berganti, bukan tiap posisi bergerak.
+    val activeIndex by remember(lines) {
+        derivedStateOf { lines.indexOfLast { it.timeMs <= playback.value.position + 300 }.coerceAtLeast(0) }
     }
     val listState = rememberLazyListState()
 

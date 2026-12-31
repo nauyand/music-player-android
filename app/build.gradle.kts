@@ -115,8 +115,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
-    // Efek kaca buram (backdrop blur) ala iOS. Blur aktif di Android 12+, versi lama memakai kaca transparan.
-    implementation("dev.chrisbanes.haze:haze:1.1.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Ekstraksi YouTube / YouTube Music (pencarian, URL stream, lagu terkait).
@@ -133,4 +131,7 @@ dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Menguji antrean dengan ExoPlayer asli di JVM (tanpa HP/emulator).
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.media3:media3-test-utils:$media3")
 }

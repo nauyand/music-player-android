@@ -49,7 +49,7 @@ import com.nada.music.audio.EqPreset
 import com.nada.music.audio.VocalMode
 import com.nada.music.ui.LocalPlayer
 import com.nada.music.ui.glass.ArtworkBackdrop
-import com.nada.music.ui.glass.ArtworkColors
+import com.nada.music.ui.glass.ArtworkColorsState
 import com.nada.music.ui.glass.GlassDarkTheme
 import com.nada.music.ui.glass.glass
 import kotlin.math.abs
@@ -74,7 +74,7 @@ private val tempoPresets = listOf(
 )
 
 @Composable
-fun EffectsScreen(colors: ArtworkColors, onClose: () -> Unit) {
+fun EffectsScreen(colors: ArtworkColorsState, onClose: () -> Unit) {
     val song by LocalPlayer.current.currentSong.collectAsState()
     val settings by AudioSettingsStore.settings.collectAsState()
 

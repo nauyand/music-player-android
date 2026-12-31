@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.nada.music.audio.AppVolume
 import com.nada.music.data.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,10 +96,32 @@ class PlayerConnection(context: Context) {
         c.play()
     }
 
+    /**
+     * Memutar satu lagu yang dipilih dari daftar hasil (pencarian, rekomendasi). Hasil lainnya hanya
+     * pengisi antrean. Kalau acak pintar aktif, pengisi itu tidak dipakai: setelah lagu ini langsung
+     * campuran acak pintar, bukan lagu lain di sekitar pencarian yang sama.
+     */
+    fun playFromResults(songs: List<Song>, index: Int) {
+        val picked = songs.getOrNull(index) ?: return
+        if (SmartShuffle.enabled.value) playSongs(listOf(picked)) else playWithFillers(songs, index)
+    }
+
+    /** Radio yang diminta langsung untuk [song]: tetap dipakai walau acak pintar aktif. */
+    fun playRadio(song: Song, related: List<Song>) =
+        playWithFillers(listOf(song) + related.filter { it.id != song.id }, 0)
+
+    private fun playWithFillers(songs: List<Song>, index: Int) {
+        val c = controller ?: return
+        c.shuffleModeEnabled = false
+        c.setMediaItems(songs.mapIndexed { i, song -> song.toMediaItem(filler = i != index) }, index, 0L)
+        c.prepare()
+        c.play()
+    }
+
     fun playNext(song: Song) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return playSongs(listOf(song))
-        c.addMediaItem(c.currentMediaItemIndex + 1, song.toMediaItem())
+        c.addMediaItem(c.currentMediaItemIndex + 1, song.toMediaItem(upNext = true))
     }
 
     fun addToQueue(song: Song) {
@@ -120,11 +143,14 @@ class PlayerConnection(context: Context) {
         }
     }
 
-    /** Volume pemutar ini saja (0–1), dipakai Jarvis untuk mengecilkan musik sementara mendengarkan. */
+    /**
+     * Pengecil sementara (0–1), dipakai Jarvis untuk mengecilkan musik sementara mendengarkan.
+     * Tidak mengubah volume aplikasi yang dipilih pengguna (lihat [AppVolume]).
+     */
     var playerVolume: Float
-        get() = controller?.volume ?: 1f
+        get() = AppVolume.duck
         set(value) {
-            controller?.volume = value.coerceIn(0f, 1f)
+            AppVolume.duck = value
         }
 
     fun pause() = controller?.pause() ?: Unit
@@ -143,6 +169,8 @@ class PlayerConnection(context: Context) {
     fun skipTo(index: Int) {
         val c = controller ?: return
         c.seekToDefaultPosition(index)
+        // Setelah error pemutar berhenti total; tanpa ini lagu yang dipilih tidak pernah mulai.
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
     }
 

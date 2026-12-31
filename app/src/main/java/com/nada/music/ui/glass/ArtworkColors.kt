@@ -4,8 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
@@ -25,11 +27,29 @@ val DefaultArtworkColors = ArtworkColors(
     dark = Color(0xFF1E1B4B),
 )
 
+/**
+ * Warna cover lagu yang sedang diputar.
+ *
+ * [current] berubah di setiap frame selama animasi, jadi bacalah hanya saat menggambar
+ * (`drawBehind`). Untuk warna tema pakai [target]; kalau tema ikut dianimasikan, seluruh layar
+ * disusun ulang di tiap frame dan pergantian lagu jadi tersendat.
+ */
+@Stable
+class ArtworkColorsState(
+    private val targetState: State<ArtworkColors>,
+    private val vibrant: State<Color>,
+    private val muted: State<Color>,
+    private val dark: State<Color>,
+) {
+    val target: ArtworkColors get() = targetState.value
+    val current: ArtworkColors get() = ArtworkColors(vibrant.value, muted.value, dark.value)
+}
+
 /** Mengambil warna dominan dari cover lagu (dianimasikan saat lagu berganti). */
 @Composable
-fun rememberArtworkColors(url: String?): ArtworkColors {
+fun rememberArtworkColors(url: String?): ArtworkColorsState {
     val context = LocalContext.current
-    val target by produceState(DefaultArtworkColors, url) {
+    val target = produceState(DefaultArtworkColors, url) {
         if (url == null) {
             value = DefaultArtworkColors
             return@produceState
@@ -53,8 +73,8 @@ fun rememberArtworkColors(url: String?): ArtworkColors {
         }
     }
     val spec = tween<Color>(900)
-    val vibrant by animateColorAsState(target.vibrant, spec, label = "vibrant")
-    val muted by animateColorAsState(target.muted, spec, label = "muted")
-    val dark by animateColorAsState(target.dark, spec, label = "dark")
-    return ArtworkColors(vibrant, muted, dark)
+    val vibrant = animateColorAsState(target.value.vibrant, spec, label = "vibrant")
+    val muted = animateColorAsState(target.value.muted, spec, label = "muted")
+    val dark = animateColorAsState(target.value.dark, spec, label = "dark")
+    return remember(target, vibrant, muted, dark) { ArtworkColorsState(target, vibrant, muted, dark) }
 }
