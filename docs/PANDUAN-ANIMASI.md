@@ -154,9 +154,9 @@ Hasilnya di Nautify, dihitung dari jumlah composable yang disusun ulang di uji o
 
 | Kejadian | Sebelum | Sesudah, dengan semua animasi baru |
 |---|---|---|
-| Ganti lagu (1,6 detik) | 119.584 | 1.212 |
-| Lagu berjalan (2 detik) | 849 | 62 |
-| Membuka pemutar (1,5 detik) | tidak diukur | 501 |
+| Ganti lagu (1,6 detik) | 119.584 | sekitar 1.200 |
+| Lagu berjalan (2 detik) | 849 | 31–62 |
+| Membuka pemutar (1,5 detik) | tidak diukur | sekitar 500 |
 
 Angka "sebelum" hanya mencakup layar pemutar dan mini player. Angka "sesudah" mencakup seluruh aplikasi.
 
