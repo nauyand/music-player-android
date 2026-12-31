@@ -16,7 +16,7 @@ import kotlin.math.abs
  * Kecepatan & pitch tidak di sini: itu ditangani Sonic bawaan ExoPlayer.
  */
 @UnstableApi
-class EffectsAudioProcessor : BaseAudioProcessor() {
+class EffectsAudioProcessor(private val beat: BeatMeter = BeatMeter.playback) : BaseAudioProcessor() {
 
     @Volatile private var settings = AudioSettings()
     @Volatile private var dirty = true
@@ -44,6 +44,7 @@ class EffectsAudioProcessor : BaseAudioProcessor() {
         sampleRate = inputAudioFormat.sampleRate
         channels = inputAudioFormat.channelCount
         reverb = Reverb(sampleRate)
+        beat.configure(sampleRate)
         dirty = true
         return inputAudioFormat
     }
@@ -78,6 +79,7 @@ class EffectsAudioProcessor : BaseAudioProcessor() {
 
         val out = replaceOutputBuffer(remaining)
         val input = inputBuffer.order(ByteOrder.nativeOrder())
+        if (beat.enabled) measureBeat(input)
 
         if (!s.anyEffectOn) {
             out.put(input)
@@ -138,7 +140,21 @@ class EffectsAudioProcessor : BaseAudioProcessor() {
         out.flip()
     }
 
+    /** Membaca tanpa menggeser posisi buffer, supaya audionya tetap diproses utuh sesudahnya. */
+    private fun measureBeat(input: ByteBuffer) {
+        val scale = 1f / (32768f * channels)
+        var i = input.position()
+        val end = input.limit() - 2 * channels
+        while (i <= end) {
+            var sum = 0
+            for (ch in 0 until channels) sum += input.getShort(i + 2 * ch)
+            beat.add(sum * scale)
+            i += 2 * channels
+        }
+    }
+
     override fun onFlush() {
+        beat.flush()
         eq.forEach { bands -> bands.forEach(Biquad::reset) }
         midLow.reset()
         midBandHp.reset()

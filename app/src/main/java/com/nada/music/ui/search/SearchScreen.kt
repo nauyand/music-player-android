@@ -263,7 +263,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .glass(shape = RoundedCornerShape(28.dp))
+                .glass(radius = 28.dp)
                 .focusRequester(focusRequester),
             placeholder = { Text("Cari lagu, artis, atau tempel link YouTube") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },

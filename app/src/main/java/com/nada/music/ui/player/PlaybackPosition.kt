@@ -18,14 +18,17 @@ data class PlaybackPosition(val position: Long = 0L, val duration: Long = 0L) {
  *
  * Yang dikembalikan sengaja [State], bukan nilainya: baca `.value` di composable sekecil mungkin
  * (atau saat menggambar), supaya layar lain tidak ikut disusun ulang 5× per detik.
+ *
+ * Selama tidak [active] (layarnya tertutup) posisinya tidak ditanyakan terus-menerus.
  */
 @Composable
-fun rememberPlaybackPosition(): State<PlaybackPosition> {
+fun rememberPlaybackPosition(active: Boolean = true): State<PlaybackPosition> {
     val player = LocalPlayer.current
-    return produceState(PlaybackPosition(), player) {
-        while (true) {
-            value = PlaybackPosition(player.position, player.duration)
+    return produceState(PlaybackPosition(), player, active) {
+        value = PlaybackPosition(player.position, player.duration)
+        while (active) {
             delay(200)
+            value = PlaybackPosition(player.position, player.duration)
         }
     }
 }

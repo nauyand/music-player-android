@@ -18,10 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.request.ImageRequest
 
 @Composable
 fun Artwork(
@@ -34,11 +36,13 @@ fun Artwork(
         .clip(RoundedCornerShape(corner))
         .background(MaterialTheme.colorScheme.surfaceVariant)
     // Bukan SubcomposeAsyncImage: subkomposisi per baris membuat guliran daftar tersendat.
+    val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
     Box(base, contentAlignment = Alignment.Center) {
         if (!loaded) Placeholder()
         AsyncImage(
-            model = url,
+            // Versi kecil yang sudah ada di memori tampil dulu selama versi besarnya dimuat.
+            model = remember(url) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build() },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onState = { loaded = it is AsyncImagePainter.State.Success },
