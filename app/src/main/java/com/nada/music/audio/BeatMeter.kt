@@ -7,30 +7,31 @@ import kotlin.math.sqrt
 /**
  * Mengukur ketukan bass dari audio yang sedang diputar, untuk animasi yang ikut berdenyut.
  *
- * Audio diproses lebih dulu daripada terdengar (tertahan di buffer sampai setengah detik), jadi
- * tiap potongan 10 ms diberi jam kapan akan terdengar. Jam itu hanya berjalan selama lagu berbunyi,
- * sehingga jeda dan buffering tidak menggeser denyutnya.
+ * Audio diolah lebih dulu daripada terdengar (tertahan di buffer sampai setengah detik), jadi tiap
+ * potongan 10 ms disimpan bersama waktunya di dalam lagu. Yang dikembalikan [current] adalah potongan
+ * di posisi yang sedang terdengar menurut [setPosition].
  */
 class BeatMeter(private val nanoTime: () -> Long = System::nanoTime) {
 
     /** Hanya mengukur selama ada animasi yang memakainya. */
     @Volatile var enabled = false
 
-    /** Kecepatan putar; lagu yang dipercepat ketukannya juga lebih rapat. */
-    @Volatile var speed = 1f
-
-    private val heardAt = LongArray(SLOTS)
+    private val times = LongArray(SLOTS)
     private val pulses = FloatArray(SLOTS)
     @Volatile private var written = 0L
     @Volatile private var firstValid = 0L
 
-    // Jam putar.
-    @Volatile private var elapsed = 0L
-    @Volatile private var runningSince = NOT_RUNNING
+    // Posisi yang sedang terdengar.
+    @Volatile private var positionUs = 0L
+    @Volatile private var positionAt = 0L
+    @Volatile private var running = false
 
     // Keadaan pengukuran; hanya disentuh oleh thread audio.
+    private var sampleRate = 48_000
+    private var hop = 480
     private var alpha = 0f
-    private var hop = 0
+    private var bufferUs = 0L
+    private var bufferSamples = 0
     private var low1 = 0f
     private var low2 = 0f
     private var energy = 0f
@@ -39,34 +40,16 @@ class BeatMeter(private val nanoTime: () -> Long = System::nanoTime) {
     private var peak = MIN_PEAK
     private var last = 0f
     private var pulse = 0f
-    private var nextHeard = 0L
-
-    fun setPlaying(playing: Boolean) {
-        val now = nanoTime()
-        val since = runningSince
-        if (playing && since == NOT_RUNNING) {
-            runningSince = now
-        } else if (!playing && since != NOT_RUNNING) {
-            elapsed += now - since
-            runningSince = NOT_RUNNING
-        }
-    }
-
-    private fun clock(): Long {
-        val since = runningSince
-        return if (since == NOT_RUNNING) elapsed else elapsed + nanoTime() - since
-    }
 
     fun configure(sampleRate: Int) {
+        this.sampleRate = sampleRate
         hop = sampleRate / 100
         alpha = (1 - exp(-2 * PI * 140 / sampleRate)).toFloat()
-        flush()
     }
 
-    /** Audio yang tertahan dibuang (geser posisi, ganti lagu manual). */
+    /** Audio yang tertahan dibuang, misalnya karena posisinya digeser. */
     fun flush() {
         firstValid = written
-        nextHeard = 0
         low1 = 0f
         low2 = 0f
         energy = 0f
@@ -75,8 +58,31 @@ class BeatMeter(private val nanoTime: () -> Long = System::nanoTime) {
         pulse = 0f
     }
 
+    /** Posisi yang sedang terdengar sekarang, dalam satuan waktu yang sama dengan [startBuffer]. */
+    fun setPosition(us: Long) {
+        positionUs = us
+        positionAt = nanoTime()
+    }
+
+    fun setPlaying(playing: Boolean) {
+        positionUs = heardUs()
+        positionAt = nanoTime()
+        running = playing
+    }
+
+    /** Di antara dua laporan posisi, waktunya diperkirakan supaya denyutnya mulus di tiap bingkai. */
+    private fun heardUs(): Long =
+        if (running) positionUs + ((nanoTime() - positionAt) / 1000).coerceAtMost(MAX_GUESS_US) else positionUs
+
+    /** Panggil sebelum [add] untuk tiap buffer: [timeUs] adalah waktu sampel pertamanya. */
+    fun startBuffer(timeUs: Long) {
+        bufferUs = timeUs
+        bufferSamples = 0
+    }
+
     /** [sample] mono, -1..1. */
     fun add(sample: Float) {
+        bufferSamples++
         low1 += alpha * (sample - low1)
         low2 += alpha * (low1 - low2)
         energy += low2 * low2
@@ -92,25 +98,23 @@ class BeatMeter(private val nanoTime: () -> Long = System::nanoTime) {
         last = level
         pulse = maxOf(pulse * DECAY, rise.coerceIn(0f, 1f))
 
-        nextHeard = maxOf(nextHeard + (10_000_000L / speed).toLong(), clock())
         val slot = (written % SLOTS).toInt()
-        heardAt[slot] = nextHeard
+        times[slot] = bufferUs + bufferSamples * 1_000_000L / sampleRate
         pulses[slot] = pulse
         written++
     }
 
     /** Kuatnya denyut yang sedang terdengar, 0..1. */
     fun current(): Float {
-        val now = clock()
+        val now = heardUs()
         val end = written
-        var i = end - 1
         val oldest = maxOf(firstValid, end - SLOTS + 1)
+        var i = end - 1
         while (i >= oldest) {
             val slot = (i % SLOTS).toInt()
-            if (heardAt[slot] <= now) {
+            if (times[slot] <= now) {
                 // Potongan yang sudah lama lewat (audio berhenti mengalir): biarkan meredup.
-                val age = (now - heardAt[slot]) / 1e9f
-                return pulses[slot] * exp(-age / 0.19f)
+                return pulses[slot] * exp(-(now - times[slot]) / 190_000f)
             }
             i--
         }
@@ -118,8 +122,8 @@ class BeatMeter(private val nanoTime: () -> Long = System::nanoTime) {
     }
 
     companion object {
-        private const val SLOTS = 512
-        private const val NOT_RUNNING = Long.MIN_VALUE
+        private const val SLOTS = 512 // ±5 detik, jauh di atas isi buffer pemutar
+        private const val MAX_GUESS_US = 200_000L
         private const val MIN_PEAK = 0.02f // bass yang lebih pelan dari ini tidak dianggap ketukan
         private const val DECAY = 0.948f // turun ke sepertiga dalam ±0,2 detik
 

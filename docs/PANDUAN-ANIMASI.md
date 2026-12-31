@@ -18,7 +18,7 @@ Semua ada di `app/src/main/java/com/nada/music/`. Setelah disalin, ganti baris `
 | `ui/motion/FlipTransition.kt` | Pergantian isi 3D | Galeri foto, kartu hafalan, produk |
 | `ui/motion/PlayPauseIcon.kt` | Ikon putar berubah bentuk jadi jeda | Video, timer, perekam |
 | `ui/glass/Glass.kt`, `GlassShaders.kt`, `LiquidShape.kt` | Kaca cair 1 mm | Bilah bawah, kartu, dialog, tombol |
-| `audio/BeatMeter.kt` | Denyut bass yang pas dengan suara yang terdengar | Pemutar, gim ritme, perekam |
+| `audio/BeatMeter.kt`, `BeatAudioSink.kt` | Denyut bass yang pas dengan suara yang terdengar | Pemutar, gim ritme, perekam |
 
 File berikut masih terkait Nautify, tapi bagus dijadikan contoh pemakaian:
 
@@ -117,16 +117,17 @@ PlayPauseIcon(playing = berputar, tint = Color.White, modifier = Modifier.size(4
 
 ### Denyut mengikuti musik
 
-`BeatMeter` menerima sampel audio mentah, misalnya dari `AudioProcessor` milik Media3
-(lihat `audio/EffectsAudioProcessor.kt`):
+Dengan Media3 (ExoPlayer), bungkus `AudioSink` di `buildAudioSink` seperti di `playback/PlaybackService.kt`:
 
-1. `configure(sampleRate)` saat format audio diketahui, dan `flush()` saat posisi digeser.
-2. `add(sample)` untuk tiap sampel, dalam mono dengan rentang -1 sampai 1.
-3. `setPlaying(...)` saat suara mulai dan berhenti.
-4. `current()` tiap bingkai saat menggambar. Hasilnya 0 sampai 1.
+```text
+BeatAudioSink(DefaultAudioSink.Builder(context).build())
+```
 
-Audio diproses sampai setengah detik sebelum terdengar. `BeatMeter` sudah memperhitungkannya, jadi denyutnya
-jatuh saat ketukannya terdengar.
+Lalu di layar yang berdenyut, nyalakan `BeatMeter.playback.enabled` dan baca `BeatMeter.playback.current()` tiap
+bingkai saat menggambar. Hasilnya 0 sampai 1. Contoh lengkapnya di `ui/player/Beat.kt`.
+
+Audio diolah sampai setengah detik sebelum terdengar. `BeatAudioSink` memakai posisi yang sedang terdengar menurut
+pemutarnya, jadi denyutnya jatuh tepat di ketukannya, juga setelah lagu digeser, dijeda, atau dipercepat.
 
 ## 4. Aturan supaya lancar di 120 Hz
 

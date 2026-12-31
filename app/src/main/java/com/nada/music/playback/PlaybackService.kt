@@ -13,14 +13,13 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.nada.music.audio.AppVolume
 import com.nada.music.audio.AudioSettingsStore
-import com.nada.music.audio.BeatMeter
+import com.nada.music.audio.BeatAudioSink
 import com.nada.music.audio.EffectsAudioProcessor
 import android.content.Context
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -79,9 +78,11 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink =
-                DefaultAudioSink.Builder(context)
-                    .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(effects))
-                    .build()
+                BeatAudioSink(
+                    DefaultAudioSink.Builder(context)
+                        .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(effects))
+                        .build(),
+                )
         }
 
         val errorPolicy = StreamErrorPolicy(
@@ -105,10 +106,6 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
-        player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) = BeatMeter.playback.setPlaying(isPlaying)
-        })
-
         queue = QueueEngine(player, scope, RepositoryLibrary(), errorPolicy)
         queue.start()
 
@@ -120,7 +117,6 @@ class PlaybackService : MediaSessionService() {
             AudioSettingsStore.settings.collect { settings ->
                 effects.apply(settings)
                 player.playbackParameters = PlaybackParameters(settings.speed, settings.pitchFactor)
-                BeatMeter.playback.speed = settings.speed
             }
         }
 
