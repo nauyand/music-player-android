@@ -108,6 +108,7 @@ fun TravellingCover(sheet: MorphSheetState, song: Song, forward: Boolean, showin
                     scaleY = scale * pulse
                     alpha = lerp(1f, showing(), p.coerceIn(0f, 1f))
                 },
+            id = { it.id },
         ) { shown ->
             Artwork(
                 shown.thumbnailUrl,

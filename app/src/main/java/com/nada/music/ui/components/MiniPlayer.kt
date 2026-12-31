@@ -107,6 +107,7 @@ fun MiniPlayer(song: Song, forward: Boolean, sheet: MorphSheetState, bounce: Pre
                     // Begitu dibuka, sampul besar yang terbang mengambil alih dari titik yang sama.
                     .graphicsLayer { alpha = if (sheet.progress > 0f && !sheet.largeImage.isEmpty) 0f else 1f }
                     .clip(cover),
+                id = { it.id },
             ) { Artwork(it.thumbnailUrl, size = 44.dp, corner = 12.dp) }
             Spacer(Modifier.width(12.dp))
             SongTextTransition(song, forward, Modifier.weight(1f)) { shown ->

@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -125,6 +126,10 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
             snapshotFlow { sheet.isOpen }.collect { reopenPlayer = it }
         }
     }
+
+    // Keyboard layar Cari tidak boleh ikut menutupi pemutar.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(sheet.isOpen) { if (sheet.isOpen) focus.clearFocus() }
 
     // Link yang dibagikan dari aplikasi lain dibuka di layar Cari.
     val sharedLink by SharedLink.pending.collectAsState()

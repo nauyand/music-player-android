@@ -20,13 +20,15 @@ private const val SHRINK = 0.3f
 
 /**
  * Pergantian isi seperti deretan sampul 3D: yang lama berputar menjauh ke samping,
- * yang baru datang dari sisi seberang. [forward] menentukan arahnya.
+ * yang baru datang dari sisi seberang. [forward] menentukan arahnya. Isi dengan [id] yang sama
+ * diperbarui di tempat, tanpa berputar.
  */
 @Composable
 fun <T : Any> FlipTransition(
     target: T,
     forward: Boolean,
     modifier: Modifier = Modifier,
+    id: (T) -> Any = { it },
     content: @Composable (T) -> Unit,
 ) {
     var shown by remember { mutableStateOf(target) }
@@ -35,7 +37,10 @@ fun <T : Any> FlipTransition(
     val direction = remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(target) {
-        if (target == shown) return@LaunchedEffect
+        if (id(target) == id(shown)) {
+            shown = target
+            return@LaunchedEffect
+        }
         direction.floatValue = if (forward) 1f else -1f
         progress.snapTo(0f)
         leaving = shown
@@ -47,7 +52,7 @@ fun <T : Any> FlipTransition(
     Box(modifier) {
         // Satu perulangan dengan `key`: isi lama dipindah, bukan disusun ulang, jadi gambarnya tidak dimuat lagi.
         for (item in listOfNotNull(leaving, shown)) {
-            key(item) {
+            key(id(item)) {
                 Box(
                     Modifier.graphicsLayer {
                         val d = direction.floatValue
