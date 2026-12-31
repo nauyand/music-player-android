@@ -22,4 +22,12 @@ object PlayerCache {
                 StandaloneDatabaseProvider(context),
             ).also { cache = it }
         }
+
+    fun keyFor(videoId: String, fileId: String) = "$videoId:$fileId"
+
+    /** Menghapus semua audio lagu ini dari cache, misalnya karena isinya ternyata rusak. */
+    fun remove(context: Context, videoId: String) {
+        val c = get(context)
+        c.keys.filter { it.startsWith("$videoId:") }.forEach(c::removeResource)
+    }
 }

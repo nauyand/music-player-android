@@ -237,7 +237,7 @@ function bindRows(songs, onPlay, opts = {}) {
 
 function showSongs(songs, emptyText, header = "") {
   $("list").innerHTML = header + (songs.length ? songs.map((s, i) => songRow(s, i)).join("") : `<div class="empty">${emptyText}</div>`);
-  bindRows(songs, (i) => api("/api/play", { songs, index: i }).then(set));
+  bindRows(songs, (i) => api("/api/play", { songs, index: i, results: tab === "search" }).then(set));
 }
 
 function renderList() {

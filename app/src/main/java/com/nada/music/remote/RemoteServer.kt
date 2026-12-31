@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  * - `GET /api/search?q=`    cari lagu (atau link YouTube); `&source=youtube` untuk YouTube biasa
  * - `GET /api/library`      lagu disukai, riwayat, daftar playlist
  * - `GET /api/playlist?id=` isi playlist
- * - `POST /api/play`        {songs: [...], index, shuffle} putar daftar lagu
+ * - `POST /api/play`        {songs: [...], index, shuffle, results} putar daftar lagu (results: hasil pencarian)
  * - `POST /api/enqueue`     {song, next} tambahkan ke antrean
  *
  * Semua `/api/...` butuh header `X-Pin` berisi PIN yang tampil di aplikasi, supaya orang lain
@@ -205,7 +205,10 @@ class RemoteServer(
         val songs = body.optJSONArray("songs")?.toSongs().orEmpty()
         require(songs.isNotEmpty()) { "Tidak ada lagu" }
         val index = body.optInt("index").coerceIn(0, songs.lastIndex)
-        onMain { player.playSongs(songs, index, body.optBoolean("shuffle")) }
+        onMain {
+            if (body.optBoolean("results")) player.playFromResults(songs, index)
+            else player.playSongs(songs, index, body.optBoolean("shuffle"))
+        }
         return state()
     }
 

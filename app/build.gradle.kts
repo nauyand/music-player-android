@@ -133,4 +133,7 @@ dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Menguji antrean dengan ExoPlayer asli di JVM (tanpa HP/emulator).
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.media3:media3-test-utils:$media3")
 }

@@ -234,7 +234,7 @@ fun HomeScreen(onOpenSearch: () -> Unit, contentPadding: PaddingValues) {
                         SongRow(
                             song = song,
                             isCurrent = song.id == currentSong?.id,
-                            onClick = { player.playSongs(rec.songs, index) },
+                            onClick = { player.playFromResults(rec.songs, index) },
                         )
                     }
                 }

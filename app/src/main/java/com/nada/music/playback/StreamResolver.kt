@@ -22,8 +22,8 @@ class StreamResolver : ResolvingDataSource.Resolver {
         }
         return dataSpec.buildUpon()
             .setUri(stream.url)
-            // Kunci cache per lagu + format, supaya cache tetap terpakai walau URL berganti.
-            .setKey("$videoId:${stream.itag}")
+            // Kunci cache per lagu + file audio, supaya cache tetap terpakai walau URL berganti.
+            .setKey(PlayerCache.keyFor(videoId, stream.fileId))
             .setHttpRequestHeaders(dataSpec.httpRequestHeaders + stream.headers)
             .build()
     }

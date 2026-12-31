@@ -19,7 +19,12 @@ import java.util.concurrent.ConcurrentHashMap
 /** URL stream audio yang sudah siap diputar oleh ExoPlayer. */
 data class ResolvedStream(
     val url: String,
-    val itag: Int,
+    /**
+     * Penanda file audio di server: itag + ukuran file. Itag saja tidak cukup, karena satu lagu bisa
+     * punya beberapa file dengan itag sama (versi volume rata, dub); kalau tercampur di cache, lagunya
+     * rusak dan selalu gagal diputar.
+     */
+    val fileId: String,
     val headers: Map<String, String>,
     val expiresAtMs: Long,
 )
@@ -170,7 +175,7 @@ object YouTubeMusic {
         val url = audio.content
         val stream = ResolvedStream(
             url = url,
-            itag = audio.itag,
+            fileId = fileIdOf(audio.itag, url),
             headers = headersFor(url),
             expiresAtMs = expiryOf(url),
         )
@@ -210,6 +215,11 @@ object YouTubeMusic {
             put("Origin", "https://www.youtube.com")
             put("Referer", "https://www.youtube.com/")
         }
+    }
+
+    internal fun fileIdOf(itag: Int, url: String): String {
+        val size = Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)
+        return if (size == null) "$itag" else "$itag-$size"
     }
 
     /** URL googlevideo punya parameter `expire` (detik epoch). Simpan dengan margin 30 menit. */

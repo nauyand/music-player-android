@@ -2,6 +2,7 @@ package com.nada.music.playback
 
 import android.content.Context
 import com.nada.music.data.Song
+import com.nada.music.data.local.LocalMusic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,8 +49,33 @@ object SmartShuffle {
         return if (words.isEmpty()) title.lowercase().trim() else words.take(2).joinToString(" ")
     }
 
+    private val ARTIST_SEPARATOR = Regex("\\s*[,&/]\\s*|\\s+(?:feat|ft|featuring|dan|and|x)\\.?\\s+")
+    private val ARTIST_NOISE = Regex("\\b(official|vevo|topic|channel|music)\\b|[^\\p{L}\\p{N}]+")
+
+    /** Penyanyi utama, supaya "Tulus", "Tulus - Topic", dan "Tulus feat. X" dianggap orang yang sama. */
+    fun artistKey(song: Song): String =
+        song.artist.lowercase().trim().split(ARTIST_SEPARATOR).first().replace(ARTIST_NOISE, "")
+
     /**
-     * Menyusun [count] lagu berikutnya.
+     * Memilih lagu "benih": lagu lain yang lagu terkaitnya dipakai untuk mengisi antrean. Penyanyinya
+     * diusahakan beda dari [current] dan beda satu sama lain, supaya hasilnya tidak berputar di
+     * penyanyi atau pencarian yang sama.
+     */
+    fun pickSeeds(current: Song, pool: List<Song>, count: Int, random: Random = Random.Default): List<Song> {
+        val currentKey = titleKey(current.title)
+        val seenArtists = hashSetOf(artistKey(current))
+        val (varied, rest) = pool
+            .filter { !LocalMusic.isLocal(it.id) && it.id != current.id && titleKey(it.title) != currentKey }
+            .shuffled(random)
+            .partition { seenArtists.add(artistKey(it)) }
+        return (varied + rest).take(count)
+    }
+
+    /**
+     * Menyusun [count] lagu berikutnya. Setiap penyanyi dibatasi [MAX_PER_ARTIST] lagu (penyanyi lagu
+     * sekarang: satu), dan lagu yang terkait langsung dengan [current] dibatasi [MAX_FROM_CURRENT].
+     * Hasilnya bisa kurang dari [count]: lebih baik sedikit tapi beragam, karena antrean ditambah lagi
+     * saat hampir habis.
      *
      * @param current lagu yang sedang diputar.
      * @param relatedNow lagu terkait dari [current] (dipakai sedikit saja).
@@ -75,53 +101,59 @@ object SmartShuffle {
             add(titleKey(current.title))
             queue.takeLast(RECENT_KEYS).forEach { add(titleKey(it.title)) }
         }
+        val currentArtist = artistKey(current)
+        val perArtist = HashMap<String, Int>()
+        val result = ArrayList<Song>(count)
+
+        fun isNew(s: Song) = s.id !in usedIds && titleKey(s.title) !in usedKeys
+        fun artistHasRoom(s: Song): Boolean {
+            val artist = artistKey(s)
+            if (artist.isEmpty()) return true
+            val limit = if (artist == currentArtist) 1 else MAX_PER_ARTIST
+            return (perArtist[artist] ?: 0) < limit
+        }
+        fun add(s: Song) {
+            result += s
+            usedIds += s.id
+            usedKeys += titleKey(s.title)
+            perArtist.merge(artistKey(s), 1, Int::plus)
+        }
 
         val pools = listOf(
-            personal.shuffled(random).toMutableList(),
-            relatedSeeds.shuffled(random).toMutableList(),
-            relatedNow.shuffled(random).take(MAX_FROM_CURRENT * 3).toMutableList(),
+            personal.shuffled(random),
+            relatedSeeds.shuffled(random),
+            relatedNow.shuffled(random),
         )
-        val fromCurrentLimit = MAX_FROM_CURRENT
-        var fromCurrent = 0
         // Urutan bergiliran: riwayat, terkait-lain, terkait-sekarang, riwayat, terkait-lain, ...
         val pattern = intArrayOf(0, 1, 2, 0, 1)
-        val result = ArrayList<Song>(count)
-        var lastArtist = current.artist.lowercase()
+        var fromCurrent = 0
+        var lastArtist = currentArtist
         var step = 0
         var misses = 0
-
-        while (result.size < count && misses < pattern.size * 2) {
+        while (result.size < count && misses < pattern.size) {
             val poolIndex = pattern[step++ % pattern.size]
-            if (poolIndex == 2 && fromCurrent >= fromCurrentLimit) {
-                misses++
-                continue
+            val candidates = if (poolIndex == 2 && fromCurrent >= MAX_FROM_CURRENT) {
+                emptyList()
+            } else {
+                pools[poolIndex].filter { isNew(it) && artistHasRoom(it) }
             }
-            val pool = pools[poolIndex]
-            fun usable(s: Song) = s.id !in usedIds && titleKey(s.title) !in usedKeys
             // Usahakan penyanyinya beda dengan lagu sebelumnya.
-            val pick = pool.firstOrNull { usable(it) && it.artist.lowercase() != lastArtist }
-                ?: pool.firstOrNull { usable(it) }
+            val pick = candidates.firstOrNull { artistKey(it) != lastArtist } ?: candidates.firstOrNull()
             if (pick == null) {
                 misses++
                 continue
             }
             misses = 0
-            pool.remove(pick)
-            result += pick
-            usedIds += pick.id
-            usedKeys += titleKey(pick.title)
-            lastArtist = pick.artist.lowercase()
+            add(pick)
+            lastArtist = artistKey(pick)
             if (poolIndex == 2) fromCurrent++
         }
-        // Pengguna baru (belum ada riwayat): isi sisanya dengan lagu terkait, tetap tanpa yang mirip.
-        if (result.size < count) {
-            for (s in relatedNow.shuffled(random)) {
+        // Riwayat masih sedikit: isi sisanya tanpa batas penyanyi, tetap tanpa versi lain dari lagu
+        // yang sama. Lagu yang terkait langsung dengan lagu sekarang dipakai paling akhir.
+        if (result.size - fromCurrent < MIN_VARIED) {
+            for (s in pools.flatten()) {
                 if (result.size >= count) break
-                val key = titleKey(s.title)
-                if (s.id in usedIds || key in usedKeys) continue
-                result += s
-                usedIds += s.id
-                usedKeys += key
+                if (isNew(s)) add(s)
             }
         }
         return result
@@ -131,4 +163,9 @@ object SmartShuffle {
 
     /** Paling banyak lagu terkait langsung dari lagu sekarang per tambahan antrean. */
     private const val MAX_FROM_CURRENT = 2
+
+    private const val MAX_PER_ARTIST = 2
+
+    /** Kalau lagu di luar seputar lagu sekarang kurang dari ini, batas-batas di atas dilonggarkan. */
+    private const val MIN_VARIED = 5
 }

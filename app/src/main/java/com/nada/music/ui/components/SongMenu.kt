@@ -87,7 +87,7 @@ fun SongMenu(
                 onDismiss()
                 scope.launch {
                     val related = runCatching { repository.related(song.id) }.getOrDefault(emptyList())
-                    player.playSongs(listOf(song) + related)
+                    player.playRadio(song, related)
                 }
             },
         )

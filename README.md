@@ -12,6 +12,12 @@ Dibuat dengan Kotlin, Jetpack Compose, Media3 (ExoPlayer), Room, dan NewPipeExtr
   Hanya lagu yang masuk: podcast, wawancara, siaran langsung, Shorts, dan video lebih dari 12 menit
   disaring keluar (`data/youtube/MusicOnlyFilter.kt`). Pengecualian: DJ remix, mix, nonstop, breakbeat,
   dan sejenisnya boleh sampai 90 menit.
+- **Acak pintar** (ketuk tombol acak dua kali): lagu berikutnya campuran riwayat, favorit, dan lagu terkait dari
+  penyanyi lain, bukan sisa hasil pencarian. Satu penyanyi paling banyak dua lagu setiap 10 lagu tambahan.
+- **Volume aplikasi**: slider di layar pemutar mengatur volume Nautify saja, terpisah dari volume media HP.
+  Yang terdengar adalah volume media × volume aplikasi.
+- **Lagu tidak terlewat diam-diam**: saat internet putus, lagu menunggu lalu lanjut sendiri. URL yang ditolak dan
+  cache yang rusak diambil ulang. Kalau lagunya memang tidak tersedia, alasannya tampil di layar pemutar.
 - **Playlist & favorit lokal**: buat, ganti nama, dan hapus playlist; tandai lagu favorit. Riwayat dan
   "paling sering diputar" tersimpan di database lokal (Room).
 - **Jarvis (asisten suara)**: ketuk ikon mikrofon di beranda, lalu ucapkan "Jarvis" diikuti perintah.

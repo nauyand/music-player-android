@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import com.nada.music.playback.PlaybackStatus
 import com.nada.music.playback.SmartShuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -44,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +68,7 @@ import com.nada.music.ui.LocalRepository
 import com.nada.music.ui.components.Artwork
 import com.nada.music.ui.components.MenuAction
 import com.nada.music.ui.components.SongRow
+import com.nada.music.audio.AppVolume
 import com.nada.music.audio.AudioSettingsStore
 import com.nada.music.ui.glass.ArtworkBackdrop
 import com.nada.music.ui.glass.ArtworkColors
@@ -74,6 +81,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private enum class PlayerPanel { Artwork, Lyrics, Queue }
 
@@ -132,7 +140,6 @@ private fun PlayerContent(onClose: () -> Unit, onOpenEffects: () -> Unit) {
                     Artwork(
                         current.thumbnailUrl,
                         Modifier
-                            .fillMaxWidth()
                             .aspectRatio(1f)
                             .shadow(24.dp, RoundedCornerShape(20.dp)),
                         size = null,
@@ -151,6 +158,7 @@ private fun PlayerContent(onClose: () -> Unit, onOpenEffects: () -> Unit) {
         SongInfo(current)
         SeekBar(position, duration, onSeek = player::seekTo)
         Controls()
+        AppVolumeRow()
 
         Row(
             Modifier
@@ -242,6 +250,8 @@ private fun Controls() {
     val context = LocalContext.current
     val repeatMode by player.repeatMode.collectAsState()
     val error by player.error.collectAsState()
+    val waitingForNetwork by PlaybackStatus.waitingForNetwork.collectAsState()
+    val skipped by PlaybackStatus.skipped.collectAsState()
 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -318,6 +328,61 @@ private fun Controls() {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
+    }
+    val status = if (waitingForNetwork && isBuffering) {
+        "Menunggu koneksi internet…"
+    } else {
+        skipped
+    }
+    status?.let {
+        Text(
+            it,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Volume khusus Nautify. Tidak mengubah volume media HP, dan tombol volume HP tidak menggesernya. */
+@Composable
+private fun AppVolumeRow() {
+    val level by AppVolume.level.collectAsState()
+    val percent = (level * 100).roundToInt()
+    // Ketuk ikon: senyap, ketuk lagi: kembali ke volume sebelumnya.
+    var beforeMute by rememberSaveable { mutableFloatStateOf(1f) }
+
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = {
+            if (level > 0f) {
+                beforeMute = level
+                AppVolume.set(0f)
+            } else {
+                AppVolume.set(beforeMute)
+            }
+        }) {
+            Icon(
+                if (percent == 0) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                if (percent == 0) "Bunyikan Nautify" else "Senyapkan Nautify",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Volume aplikasi", style = MaterialTheme.typography.labelMedium)
+                Text("$percent%", style = MaterialTheme.typography.labelMedium)
+            }
+            Slider(
+                value = level,
+                onValueChange = AppVolume::set,
+                modifier = Modifier.height(32.dp).semantics { contentDescription = "Volume aplikasi" },
+            )
+        }
     }
 }
 
