@@ -347,11 +347,27 @@ internal class MoonPainter {
             )
             radius = lerp(radius, 34.dp.toPx(), sinking)
         }
-        drawMoon(at, radius, phase = lerp(0.24f, 1f, scene.turn.value.coerceIn(0f, 1f)), glow = p.coerceAtMost(1f))
+        drawMoon(
+            at, radius,
+            phase = lerp(MoonIconPhase, 1f, scene.turn.value.coerceIn(0f, 1f)),
+            glow = p.coerceAtMost(1f),
+            horn = MoonIconHorn * (1 - p).coerceAtLeast(0f),
+        )
     }
 
-    /** [phase] 0 = bulan baru, 1 = purnama. */
-    fun DrawScope.drawMoon(at: Offset, radius: Float, phase: Float, glow: Float, color: Color = Moonlight) {
+    /** Sabit di tombolnya; bentuk awal bulan yang terbang ke cincin. */
+    fun DrawScope.drawIcon(color: Color) {
+        val radius = MoonIconRadius.toPx()
+        drawMoon(center + MoonIconShift * radius, radius, MoonIconPhase, glow = 0f, horn = MoonIconHorn, color = color)
+    }
+
+    /**
+     * [phase] 0 = bulan baru, 1 = purnama. [horn] memanjangkan kedua ujung sabitnya (derajat);
+     * bulan asli tidak bertanduk, tapi sebagai ikon kecil bentuk itu lebih mudah dikenali.
+     */
+    private fun DrawScope.drawMoon(
+        at: Offset, radius: Float, phase: Float, glow: Float, horn: Float, color: Color = Moonlight,
+    ) {
         if (glow > 0f) {
             val reach = radius * 3.6f
             drawCircle(
@@ -367,11 +383,16 @@ internal class MoonPainter {
             drawCircle(Color(0xFF2B2850), radius, at, alpha = 0.85f * glow)
         }
         val disc = Rect(at, radius)
-        val edge = abs(1 - 2 * phase) * radius
-        val terminator = Rect(at.x - edge, at.y - radius, at.x + edge, at.y + radius)
+        // Batas terang-gelapnya setengah elips di antara kedua ujung sabit.
+        val tip = horn * PI.toFloat() / 180
+        val tipX = -sin(tip) * radius
+        val bulge = (1 - 2 * phase) * radius - tipX
+        val terminator = Rect(
+            at.x + tipX - abs(bulge), at.y - cos(tip) * radius, at.x + tipX + abs(bulge), at.y + cos(tip) * radius,
+        )
         lit.reset()
-        lit.arcTo(disc, -90f, 180f, true)
-        lit.arcTo(terminator, 90f, if (phase < 0.5f) -180f else 180f, false)
+        lit.arcTo(disc, -90f - horn, 180f + 2 * horn, true)
+        lit.arcTo(terminator, 90f, if (bulge > 0) -180f else 180f, false)
         lit.close()
         rotate(-28f, at) {
             drawPath(lit, color)
@@ -400,4 +421,9 @@ internal class MoonPainter {
     }
 }
 
-internal val MoonIconRadius = 8.5.dp
+internal val MoonIconRadius = 9.5.dp
+private const val MoonIconPhase = 0.38f
+private const val MoonIconHorn = 36f
+
+/** Sabitnya berat ke kanan: digeser supaya terlihat di tengah tombol. Dalam satuan jari-jari. */
+internal val MoonIconShift = Offset(-0.2f, 0.1f)

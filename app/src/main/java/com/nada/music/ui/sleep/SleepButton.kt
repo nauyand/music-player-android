@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +75,7 @@ fun SleepButton(sheet: SleepSheetState) {
     }
     val bounce = rememberPressBounce()
     val moon = remember { MoonPainter() }
+    val shift = with(LocalDensity.current) { MoonIconShift * MoonIconRadius.toPx() }
     Row(
         Modifier
             .minimumInteractiveComponentSize()
@@ -95,13 +97,11 @@ fun SleepButton(sheet: SleepSheetState) {
             .padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(24.dp).onGloballyPositioned { sheet.origin = it.boundsInRoot().center }) {
-            with(moon) { drawMoon(center, MoonIconRadius.toPx(), 0.24f, 0f, if (running) Moonlight else IconWhite) }
+        Canvas(Modifier.size(24.dp).onGloballyPositioned { sheet.origin = it.boundsInRoot().center + shift }) {
+            with(moon) { drawIcon(if (running) Moonlight else Color.White) }
         }
         AnimatedVisibility(running) {
             Text(label, Modifier.padding(start = 4.dp, end = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
-
-private val IconWhite = Color.White
