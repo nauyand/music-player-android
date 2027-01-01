@@ -55,6 +55,7 @@ fun ImportPlaylistDialog(onDismiss: () -> Unit, onImported: (playlistId: Long) -
                 val message = buildString {
                     append("${result.added} lagu diimpor ke \"${result.name}\"")
                     if (result.notFound.isNotEmpty()) append(". ${result.notFound.size} lagu tidak ketemu di YouTube")
+                    if (result.failed > 0) append(". ${result.failed} lagu gagal dicari karena koneksi, coba impor lagi nanti")
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 onImported(result.playlistId)

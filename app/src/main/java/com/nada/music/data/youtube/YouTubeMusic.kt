@@ -6,6 +6,8 @@ import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ExtractionException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
@@ -61,10 +63,20 @@ object YouTubeMusic {
 
     /** Cari di YouTube Music; kalau kosong, jatuh ke YouTube biasa. */
     suspend fun search(query: String): SearchResult = withContext(Dispatchers.IO) {
+        var problem: ExtractionException? = null
         for (filter in SEARCH_FILTERS) {
-            val result = searchWith(query, filter)
+            val result = try {
+                searchWith(query, filter)
+            } catch (e: ReCaptchaException) {
+                throw e
+            } catch (e: ExtractionException) {
+                // Jawabannya tidak terbaca untuk kategori ini: coba kategori berikutnya.
+                problem = e
+                continue
+            }
             if (result.songs.isNotEmpty()) return@withContext result
         }
+        problem?.let { throw it }
         SearchResult(emptyList(), null, SEARCH_FILTERS.first())
     }
 

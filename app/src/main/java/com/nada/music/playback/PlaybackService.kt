@@ -34,6 +34,7 @@ import com.nada.music.MainActivity
 import com.nada.music.NadaApp
 import com.nada.music.R
 import com.nada.music.data.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -205,7 +206,18 @@ class PlaybackService : MediaSessionService() {
 
         override suspend fun popular(count: Int): List<Song> = coroutineScope {
             repo.topSongsIndonesia().shuffled().take(count)
-                .map { track -> async { repo.findOnYouTube(track) } }
+                .map { track ->
+                    async {
+                        // Satu lagu yang gagal dicari tidak boleh membatalkan yang lain.
+                        try {
+                            repo.findOnYouTube(track)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                }
                 .awaitAll()
                 .filterNotNull()
         }

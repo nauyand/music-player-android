@@ -9,6 +9,7 @@ import com.nada.music.audio.AudioSettingsStore
 import com.nada.music.data.MusicRepository
 import com.nada.music.data.SharpCovers
 import com.nada.music.data.db.AppDatabase
+import com.nada.music.data.importer.SongMatches
 import com.nada.music.data.importer.SpotifyPlaylist
 import com.nada.music.data.lyrics.LrcLib
 import com.nada.music.data.youtube.NewPipeDownloader
@@ -49,7 +50,7 @@ class NadaApp : Application(), ImageLoaderFactory {
         com.nada.music.playback.SleepTimer.load(this)
 
         val db = AppDatabase.create(this)
-        repository = MusicRepository(db.dao(), LrcLib(okHttpClient), SpotifyPlaylist(okHttpClient))
+        repository = MusicRepository(db.dao(), LrcLib(okHttpClient), SpotifyPlaylist(okHttpClient), SongMatches(this))
     }
 
     override fun newImageLoader(): ImageLoader =
