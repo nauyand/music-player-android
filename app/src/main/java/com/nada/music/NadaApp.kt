@@ -45,6 +45,7 @@ class NadaApp : Application(), ImageLoaderFactory {
         AudioSettingsStore.init(this)
         AppVolume.init(this)
         com.nada.music.playback.SmartShuffle.load(this)
+        com.nada.music.playback.SleepTimer.load(this)
 
         val db = AppDatabase.create(this)
         repository = MusicRepository(db.dao(), LrcLib(okHttpClient), SpotifyPlaylist(okHttpClient))

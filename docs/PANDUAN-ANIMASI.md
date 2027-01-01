@@ -16,6 +16,7 @@ Semua ada di `app/src/main/java/com/nada/music/`. Setelah disalin, ganti baris `
 | `ui/motion/Motion.kt` | Semua nilai pegas, `ramp`, `placeIf` | Dasar untuk semua gerakan |
 | `ui/motion/MorphSheet.kt` | Bilah kecil memuai jadi layar penuh, ikut jari | Keranjang belanja, detail pesanan, peta, chat mengambang |
 | `ui/motion/FlipTransition.kt` | Pergantian isi 3D | Galeri foto, kartu hafalan, produk |
+| `ui/motion/RollingText.kt` | Angka yang tiap digitnya bergulir | Hitung mundur, harga, skor, jumlah langkah |
 | `ui/motion/PlayPauseIcon.kt` | Ikon putar berubah bentuk jadi jeda | Video, timer, perekam |
 | `ui/glass/Glass.kt`, `GlassShaders.kt`, `LiquidShape.kt` | Kaca cair 1 mm | Bilah bawah, kartu, dialog, tombol |
 | `audio/BeatMeter.kt`, `BeatAudioSink.kt` | Denyut bass yang pas dengan suara yang terdengar | Pemutar, gim ritme, perekam |

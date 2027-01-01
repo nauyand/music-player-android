@@ -55,6 +55,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
 
     private lateinit var queue: QueueEngine
+    private lateinit var sleepTimer: SleepTimerEngine
     private val effects = EffectsAudioProcessor()
 
     override fun onCreate() {
@@ -108,6 +109,8 @@ class PlaybackService : MediaSessionService() {
 
         queue = QueueEngine(player, scope, RepositoryLibrary(), errorPolicy)
         queue.start()
+        sleepTimer = SleepTimerEngine(player, scope, phoneMovements(this))
+        sleepTimer.start()
 
         // Volume aplikasi: terpisah dari volume media HP.
         scope.launch { AppVolume.gain.collect { player.volume = it } }
@@ -149,6 +152,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        sleepTimer.release()
         mediaSession?.run {
             player.release()
             release()
