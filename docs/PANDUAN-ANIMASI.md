@@ -28,6 +28,8 @@ File berikut masih terkait Nautify, tapi bagus dijadikan contoh pemakaian:
 | `ui/Dock.kt` | Bilah tab kaca, penanda membal, ikon melompat, dua kaca yang menyatu |
 | `ui/player/BeatSeekBar.kt` | Garis waktu batang yang berdenyut, bisa digeser, terbaca TalkBack |
 | `ui/player/PlayerSheet.kt` | Gambar yang terbang dari ukuran kecil ke besar |
+| `ui/sleep/SleepScreen.kt` | Layar yang mekar melingkar dari sebuah tombol, dan cincin yang digeser jari |
+| `ui/sleep/SleepSky.kt` | Pemandangan yang digambar sendiri: langit, bintang, fase bulan, bukit |
 | `ui/glass/Backgrounds.kt` | Latar buram dari gambar yang melebur saat berganti |
 
 ## 2. Nilai gerakan
@@ -43,6 +45,8 @@ disela di tengah jalan tidak patah.
 | `Motion.Jump`: ikon melompat | 0,38 | 420 | Lincah |
 | `Motion.Morph`: ikon berubah bentuk | 0,62 | 360 | Cepat dan lentur |
 | `Motion.Press`: kaca disentuh | 0,40 | 320 | Kenyal |
+| `Motion.Reveal`: layar mekar dari tombol | 0,92 | 110 | Lebar dan tenang |
+| `Motion.Glide`: benda berat meluncur jauh | 0,66 | 65 | Lambat, sedikit kelewatan |
 | `Motion.Settle`: isi layar | 1,00 | 260 | Tenang, tanpa membal |
 
 Redaman lebih kecil berarti lebih membal. Kekakuan lebih besar berarti lebih cepat.
