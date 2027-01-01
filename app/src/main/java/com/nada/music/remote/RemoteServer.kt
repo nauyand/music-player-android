@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.media3.common.Player
 import com.nada.music.NadaApp
 import com.nada.music.data.Song
+import com.nada.music.data.coverUrl
 import com.nada.music.playback.PlayerConnection
 import com.nada.music.playback.SmartShuffle
 import fi.iki.elonen.NanoHTTPD
@@ -114,6 +115,8 @@ class RemoteServer(
         JSONObject()
             .put("connected", player.isConnected)
             .put("song", player.currentSong.value?.toJson() ?: JSONObject.NULL)
+            // Sampul lagu yang diputar tampil besar di PC, jadi alamatnya dikirim terpisah dari yang di daftar.
+            .put("cover", player.currentSong.value?.thumbnailUrl?.let { coverUrl(it, PC_COVER_PX) } ?: JSONObject.NULL)
             .put("playing", player.isPlaying.value)
             .put("buffering", player.isBuffering.value)
             .put("position", player.position)
@@ -273,5 +276,6 @@ class RemoteServer(
         const val MAX_FAILED = 10
         const val LOCK_MS = 60_000L
         const val SEARCH_TIMEOUT_MS = 25_000L
+        const val PC_COVER_PX = 544
     }
 }

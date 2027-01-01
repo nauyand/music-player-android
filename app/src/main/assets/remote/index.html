@@ -189,7 +189,7 @@ function render() {
   $("artist").textContent = s ? s.artist : "Cari lagu di sebelah kanan";
   document.title = s ? `${s.title} · Nautify Remote` : "Nautify Remote";
   const art = $("art");
-  if (s && s.thumb) { art.style.backgroundImage = `url("${s.thumb}")`; art.textContent = ""; }
+  if (s && s.thumb) { art.style.backgroundImage = `url("${state.cover}"), url("${s.thumb}")`; art.textContent = ""; }
   else { art.style.backgroundImage = ""; art.textContent = "♪"; }
   $("toggleIcon").innerHTML = state.playing ? PAUSE : PLAY;
   $("shuffle").classList.toggle("on", state.shuffle);

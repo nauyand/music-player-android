@@ -7,6 +7,7 @@ import coil.disk.DiskCache
 import com.nada.music.audio.AppVolume
 import com.nada.music.audio.AudioSettingsStore
 import com.nada.music.data.MusicRepository
+import com.nada.music.data.SharpCovers
 import com.nada.music.data.db.AppDatabase
 import com.nada.music.data.importer.SpotifyPlaylist
 import com.nada.music.data.lyrics.LrcLib
@@ -60,6 +61,7 @@ class NadaApp : Application(), ImageLoaderFactory {
                     .maxSizeBytes(100L * 1024 * 1024)
                     .build()
             }
+            .components { add(SharpCovers()) }
             .crossfade(true)
             .build()
 

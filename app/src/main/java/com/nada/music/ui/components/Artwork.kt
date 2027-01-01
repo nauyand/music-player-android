@@ -23,7 +23,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.imageLoader
+import coil.memory.MemoryCache
 import coil.request.ImageRequest
+import com.nada.music.data.coverVariants
 
 @Composable
 fun Artwork(
@@ -41,8 +44,12 @@ fun Artwork(
     Box(base, contentAlignment = Alignment.Center) {
         if (!loaded) Placeholder()
         AsyncImage(
-            // Versi kecil yang sudah ada di memori tampil dulu selama versi besarnya dimuat.
-            model = remember(url) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build() },
+            // Versi yang sudah ada di memori tampil dulu selama versi yang lebih tajam dimuat.
+            model = remember(url) {
+                val memory = context.imageLoader.memoryCache
+                val ready = url?.let(::coverVariants)?.firstOrNull { memory?.get(MemoryCache.Key(it)) != null }
+                ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(ready).build()
+            },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onState = { loaded = it is AsyncImagePainter.State.Success },
