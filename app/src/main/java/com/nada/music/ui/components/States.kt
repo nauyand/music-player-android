@@ -65,8 +65,8 @@ fun friendlyError(t: Throwable): String {
     return when {
         name.contains("ReCaptcha") ->
             "YouTube meminta verifikasi (captcha) karena terlalu banyak permintaan. Coba lagi nanti atau ganti jaringan."
-        name.contains("UnknownHost") || name.contains("ConnectException") || name.contains("SocketTimeout") ->
-            "Tidak ada koneksi internet."
+        name.contains("UnknownHost") || name.contains("ConnectException") -> "Tidak ada koneksi internet."
+        name.contains("SocketTimeout") || name.contains("InterruptedIO") -> "Internetnya terlalu lambat, YouTube tidak menjawab."
         msg.contains("403") -> "Akses ditolak oleh YouTube (403). Coba lagi sebentar lagi."
         else -> "Terjadi kesalahan: ${msg.ifBlank { name }}"
     }

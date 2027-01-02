@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -394,6 +395,36 @@ class QueueEngineTest {
         assertTrue(runUntil { library.heard.size == 4 })
         assertEquals("r1", library.heard.last())
         assertEquals(setOf("a", "b", "c", "r1"), library.heard.toSet())
+    }
+
+    // ---- Timer tidur "akhir lagu" ----
+
+    @Test
+    fun endOfSongTimerStopsAfterThisSongEvenWhenTheRadioAddsMore() {
+        val sleep = SleepTimerEngine(player, scope, emptyFlow())
+        sleep.start()
+        try {
+            library.related = { listOf(song("r1"), song("r2")) }
+            play(listOf("a", "b"))
+            SleepTimer.startEndOfSong()
+            assertTrue(runUntil { !player.playWhenReady })
+            runUntil(5) { false }
+            assertEquals(listOf("a"), library.heard)
+            assertEquals(SleepTimer.State.Done, SleepTimer.state.value)
+
+            // Lagu terakhir di antrean, padahal radio menambahkan lagu sesudahnya.
+            play(listOf("z"))
+            SleepTimer.startEndOfSong()
+            assertTrue(runUntil { !player.playWhenReady })
+            runUntil(5) { false }
+            assertEquals(listOf("z"), library.heard)
+
+            player.play()
+            assertTrue(runUntil { library.heard.size > 2 })
+            assertEquals(SleepTimer.State.Off, SleepTimer.state.value)
+        } finally {
+            sleep.release()
+        }
     }
 
     private companion object {

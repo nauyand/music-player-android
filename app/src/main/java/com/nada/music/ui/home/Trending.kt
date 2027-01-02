@@ -24,26 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nada.music.data.Song
 import com.nada.music.data.formatDuration
-import com.nada.music.data.importer.SpotifyTrack
 import com.nada.music.ui.components.Artwork
 import com.nada.music.ui.components.SectionTitle
-
-/** Satu baris tangga lagu. [song] terisi setelah lagunya ketemu di YouTube. */
-data class ChartEntry(
-    val rank: Int,
-    val track: SpotifyTrack,
-    val song: Song? = null,
-    /** true kalau pencarian di YouTube sudah selesai (berhasil atau tidak). */
-    val searched: Boolean = false,
-)
-
-sealed interface TrendingState {
-    data object Loading : TrendingState
-    data class Failed(val message: String) : TrendingState
-    data class Ready(val entries: List<ChartEntry>) : TrendingState
-}
 
 /** Jumlah baris yang tampil sebelum "Lihat semua" diketuk. */
 private const val COLLAPSED_ROWS = 10
@@ -60,6 +43,7 @@ fun LazyListScope.trendingSection(
     onPlay: (rank: Int) -> Unit,
     onPlayAll: () -> Unit,
     onRetry: () -> Unit,
+    onRetryFailed: () -> Unit,
 ) {
     item(key = "trending-title") {
         SectionTitle("Trending di Indonesia") {
@@ -83,6 +67,18 @@ fun LazyListScope.trendingSection(
             }
         }
         is TrendingState.Ready -> {
+            val failed = state.entries.count { it.search == ChartSearch.Failed }
+            if (state.problem != null) item(key = "trending-problem") {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "$failed lagu belum bisa dicari di YouTube. ${state.problem}",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetryFailed) { Text("Coba lagi") }
+                }
+            }
             val shown = if (expanded) state.entries else state.entries.take(COLLAPSED_ROWS)
             items(shown, key = { "trending-${it.rank}" }) { entry ->
                 ChartRow(entry, isCurrent = entry.song?.id != null && entry.song.id == currentSongId) {
@@ -102,7 +98,7 @@ fun LazyListScope.trendingSection(
 
 @Composable
 private fun ChartRow(entry: ChartEntry, isCurrent: Boolean, onClick: () -> Unit) {
-    val notFound = entry.searched && entry.song == null
+    val notFound = entry.search == ChartSearch.Done && entry.song == null
     Row(
         Modifier
             .fillMaxWidth()
@@ -134,7 +130,7 @@ private fun ChartRow(entry: ChartEntry, isCurrent: Boolean, onClick: () -> Unit)
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (notFound) "${entry.track.artist} · tidak ditemukan di YouTube" else entry.track.artist,
+                if (notFound) "Tidak ada di YouTube · ${entry.track.artist}" else entry.track.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

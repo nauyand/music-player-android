@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.nada.music.playback.PlayerConnection
+import com.nada.music.playback.SleepTimer
 import com.nada.music.ui.LocalPlayer
 import com.nada.music.ui.LocalRepository
 import com.nada.music.ui.NadaRoot
@@ -72,6 +73,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        SleepTimer.moved()
     }
 
     private fun handleIntent(intent: Intent?) {

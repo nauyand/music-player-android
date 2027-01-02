@@ -31,6 +31,12 @@ object Motion {
     /** Kaca melentur saat disentuh. */
     val Press: SpringSpec<Float> = spring(dampingRatio = 0.4f, stiffness = 320f)
 
+    /** Layar mekar dari sebuah tombol. */
+    val Reveal: SpringSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 110f)
+
+    /** Benda berat yang meluncur jauh, lalu sedikit kelewatan sebelum diam. */
+    val Glide: SpringSpec<Float> = spring(dampingRatio = 0.66f, stiffness = 65f)
+
     /** Perpindahan isi layar: tanpa membal. */
     val Settle: SpringSpec<Float> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 260f)
 }

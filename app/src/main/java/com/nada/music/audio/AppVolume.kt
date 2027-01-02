@@ -36,8 +36,18 @@ object AppVolume {
             _duck.value = value.coerceIn(0f, 1f)
         }
 
+    private val _sleepFade = MutableStateFlow(1f)
+
+    /** Pengecil (0–1) menjelang timer tidur habis. Terpisah dari [duck], supaya Jarvis tidak mengembalikannya. */
+    var sleepFade: Float
+        get() = _sleepFade.value
+        set(value) {
+            _sleepFade.value = value.coerceIn(0f, 1f)
+        }
+
     /** Penguatan akhir yang dipasang ke pemutar. */
-    val gain: Flow<Float> = combine(_level, _duck) { level, duck -> gainFor(level) * duck }
+    val gain: Flow<Float> =
+        combine(_level, _duck, _sleepFade) { level, duck, sleep -> gainFor(level) * duck * sleep }
 
     fun init(context: Context) {
         val p = context.getSharedPreferences("audio_settings", Context.MODE_PRIVATE)

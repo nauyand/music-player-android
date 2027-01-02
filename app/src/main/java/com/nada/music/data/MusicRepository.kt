@@ -7,23 +7,26 @@ import com.nada.music.data.db.PlaylistSummary
 import com.nada.music.data.db.toEntity
 import com.nada.music.data.importer.PlaylistLink
 import com.nada.music.data.importer.SpotifyPlaylist
+import com.nada.music.data.importer.SongMatches
 import com.nada.music.data.importer.SpotifyTrack
+import com.nada.music.data.importer.TrackFinder
 import com.nada.music.data.importer.VideoLink
-import com.nada.music.data.importer.pickBestMatch
 import com.nada.music.data.local.LocalMusic
 import com.nada.music.data.lyrics.LrcLib
 import com.nada.music.data.lyrics.Lyrics
 import com.nada.music.data.youtube.SearchResult
 import com.nada.music.data.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import org.schabi.newpipe.extractor.Page
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Satu pintu untuk semua data: YouTube Music, database lokal, dan lirik. */
@@ -31,6 +34,7 @@ class MusicRepository(
     private val dao: MusicDao,
     private val lrcLib: LrcLib,
     private val spotify: SpotifyPlaylist,
+    matches: SongMatches,
 ) {
     // ---- Online ----
 
@@ -128,20 +132,13 @@ class MusicRepository(
 
     // ---- Pencocokan lagu Spotify ke YouTube ----
 
-    /** Hasil pencarian yang sudah pernah dilakukan, supaya lagu yang sama tidak dicari berulang kali. */
-    private val youTubeMatches = ConcurrentHashMap<String, Song>()
+    private val finder = TrackFinder(matches) { YouTubeMusic.search(it).songs }
 
     /**
-     * Mencari lagu Spotify di YouTube Music (artis + judul, dicocokkan dengan durasi).
-     * Mengembalikan null kalau tidak ketemu atau jaringan bermasalah.
+     * Mencari lagu Spotify di YouTube Music. Null kalau lagunya memang tidak ada.
+     * @throws Exception kalau internet bermasalah atau YouTube menolak.
      */
-    suspend fun findOnYouTube(track: SpotifyTrack): Song? {
-        val query = listOf(track.artist, track.title).filter { it.isNotBlank() }.joinToString(" ")
-        youTubeMatches[query.lowercase()]?.let { return it }
-        val match = runCatching { pickBestMatch(YouTubeMusic.search(query).songs, track.durationSec) }.getOrNull()
-        if (match != null) youTubeMatches[query.lowercase()] = match
-        return match
-    }
+    suspend fun findOnYouTube(track: SpotifyTrack): Song? = withContext(Dispatchers.IO) { finder.find(track) }
 
     // ---- Trending Indonesia ----
 
@@ -171,6 +168,8 @@ class MusicRepository(
         val added: Int,
         /** Lagu Spotify yang tidak ketemu di YouTube, dalam format "Artis - Judul". */
         val notFound: List<String>,
+        /** Jumlah lagu yang belum sempat dicari karena internet atau YouTube bermasalah. */
+        val failed: Int,
     )
 
     /**
@@ -181,6 +180,7 @@ class MusicRepository(
         val name: String
         val songs: List<Song>
         val notFound = mutableListOf<String>()
+        val failed = AtomicInteger(0)
 
         when (link) {
             is PlaylistLink.YouTube -> {
@@ -201,19 +201,27 @@ class MusicRepository(
                 val matches = coroutineScope {
                     content.tracks.map { track ->
                         async {
-                            val match = gate.withPermit { findOnYouTube(track) }
+                            val match = gate.withPermit {
+                                // Setelah gagal berkali-kali, sisanya tidak dicoba lagi.
+                                if (failed.get() >= MAX_IMPORT_FAILURES) null.also { failed.incrementAndGet() }
+                                else try {
+                                    findOnYouTube(track) ?: null.also { synchronized(notFound) { notFound += track.label() } }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    null.also { failed.incrementAndGet() }
+                                }
+                            }
                             onProgress(ImportProgress("Mencari lagu di YouTube…", done.incrementAndGet(), total))
-                            track to match
+                            match
                         }
                     }.awaitAll()
                 }
-                songs = matches.mapNotNull { (track, match) ->
-                    if (match == null) notFound += listOf(track.artist, track.title).filter { it.isNotBlank() }.joinToString(" - ")
-                    match
-                }.distinctBy { it.id }
+                songs = matches.filterNotNull().distinctBy { it.id }
             }
         }
 
+        if (songs.isEmpty() && failed.get() > 0) throw IllegalStateException("YouTube tidak bisa dihubungi. Coba lagi nanti.")
         if (songs.isEmpty()) throw IllegalStateException("Tidak ada lagu yang bisa diimpor dari link ini")
 
         onProgress(ImportProgress("Menyimpan playlist…", songs.size, songs.size))
@@ -224,13 +232,16 @@ class MusicRepository(
             dao.upsertSong(song.toEntity())
             dao.insertPlaylistSong(PlaylistSongEntity(playlistId, song.id, addedAt = base + i))
         }
-        return ImportResult(playlistId, name, songs.size, notFound)
+        return ImportResult(playlistId, name, songs.size, notFound, failed.get())
     }
+
+    private fun SpotifyTrack.label() = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" - ")
 
     companion object {
         const val MAX_PLAYLIST_SONGS = 500
         const val MAX_MIX_SONGS = 100
         const val SEARCH_PARALLELISM = 4
+        const val MAX_IMPORT_FAILURES = 8
 
         /** Playlist editorial Spotify "Top 50 - Indonesia". */
         const val TOP_50_INDONESIA = "37i9dQZEVXbObFQZ3JLcXt"

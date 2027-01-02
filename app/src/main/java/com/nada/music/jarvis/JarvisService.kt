@@ -19,11 +19,11 @@ import com.nada.music.MainActivity
 import com.nada.music.NadaApp
 import com.nada.music.R
 import com.nada.music.playback.PlayerConnection
+import com.nada.music.playback.SleepTimer
 import com.nada.music.playback.SmartShuffle
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -61,7 +61,6 @@ class JarvisService : Service() {
 
     /** Berapa kali berturut-turut Jarvis terpanggil tapi perintahnya tidak dimengerti. */
     private var missStreak = 0
-    private var sleepTimer: Job? = null
 
     /** true selama HP sedang dipakai telepon / video call. */
     private var pausedForCall = false
@@ -321,21 +320,15 @@ class JarvisService : Service() {
                 say(if (command.seconds >= 0) "Forward ${command.seconds} seconds, sir." else "Back ${-command.seconds} seconds, sir.")
             }
             is VoiceCommand.SleepTimer -> {
-                sleepTimer?.cancel()
-                sleepTimer = scope.launch {
-                    delay(command.minutes * 60_000L)
-                    player.pause()
-                    sleepTimer = null
-                }
+                SleepTimer.start(command.minutes)
                 say("Music will stop in ${command.minutes} minutes, sir.")
             }
             VoiceCommand.CancelSleepTimer -> {
-                if (sleepTimer == null) {
-                    say("There is no timer running, sir.")
-                } else {
-                    sleepTimer?.cancel()
-                    sleepTimer = null
+                if (SleepTimer.isRunning) {
+                    SleepTimer.cancel()
                     say("Timer cancelled, sir.")
+                } else {
+                    say("There is no timer running, sir.")
                 }
             }
             is VoiceCommand.Unknown -> say("I'm sorry sir, I don't know that command yet.")

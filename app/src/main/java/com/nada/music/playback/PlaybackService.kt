@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -24,6 +25,7 @@ import com.nada.music.audio.EffectsAudioProcessor
 import android.content.Context
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -32,6 +34,7 @@ import com.nada.music.MainActivity
 import com.nada.music.NadaApp
 import com.nada.music.R
 import com.nada.music.data.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +58,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
 
     private lateinit var queue: QueueEngine
+    private lateinit var sleepTimer: SleepTimerEngine
     private val effects = EffectsAudioProcessor()
 
     override fun onCreate() {
@@ -108,6 +112,8 @@ class PlaybackService : MediaSessionService() {
 
         queue = QueueEngine(player, scope, RepositoryLibrary(), errorPolicy)
         queue.start()
+        sleepTimer = SleepTimerEngine(player, scope, phoneMovements(this))
+        sleepTimer.start()
 
         // Volume aplikasi: terpisah dari volume media HP.
         scope.launch { AppVolume.gain.collect { player.volume = it } }
@@ -130,6 +136,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(SessionCallback())
             .setSessionActivity(openApp)
+            .setBitmapLoader(CacheBitmapLoader(SharpBitmapLoader(DataSourceBitmapLoader(this))))
             .build()
 
         setMediaNotificationProvider(
@@ -149,6 +156,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        sleepTimer.release()
         mediaSession?.run {
             player.release()
             release()
@@ -198,7 +206,18 @@ class PlaybackService : MediaSessionService() {
 
         override suspend fun popular(count: Int): List<Song> = coroutineScope {
             repo.topSongsIndonesia().shuffled().take(count)
-                .map { track -> async { repo.findOnYouTube(track) } }
+                .map { track ->
+                    async {
+                        // Satu lagu yang gagal dicari tidak boleh membatalkan yang lain.
+                        try {
+                            repo.findOnYouTube(track)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                }
                 .awaitAll()
                 .filterNotNull()
         }

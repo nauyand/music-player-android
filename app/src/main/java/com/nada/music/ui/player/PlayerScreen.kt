@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import android.widget.Toast
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.nada.music.playback.PlaybackStatus
 import com.nada.music.playback.SmartShuffle
@@ -99,6 +103,8 @@ import com.nada.music.ui.motion.OutlineShape
 import com.nada.music.ui.motion.ramp
 import com.nada.music.ui.motion.rememberPressBounce
 import com.nada.music.ui.motion.sheetDrag
+import com.nada.music.ui.sleep.SleepButton
+import com.nada.music.ui.sleep.SleepSheetState
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.Tune
 import kotlinx.coroutines.launch
@@ -124,6 +130,7 @@ fun PlayerScreen(
     covered: Boolean,
     screenHeight: Float,
     beat: () -> Float,
+    sleep: SleepSheetState,
     onCoverShowing: (Float) -> Unit,
     onOpenEffects: () -> Unit,
 ) {
@@ -141,7 +148,7 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = ramp(0.02f, 0.4f, sheet.progress) }) {
                 ArtworkBackdrop(song.thumbnailUrl, colors)
             }
-            PlayerContent(song, forward, sheet, beat, onCoverShowing, onOpenEffects)
+            PlayerContent(song, forward, sheet, beat, sleep, onCoverShowing, onOpenEffects)
         }
     }
 }
@@ -158,10 +165,10 @@ private fun PlayerContent(
     forward: Boolean,
     sheet: MorphSheetState,
     beat: () -> Float,
+    sleep: SleepSheetState,
     onCoverShowing: (Float) -> Unit,
     onOpenEffects: () -> Unit,
 ) {
-    val player = LocalPlayer.current
     var panel by rememberSaveable { mutableStateOf(PlayerPanel.Artwork) }
     val cover by animateFloatAsState(if (panel == PlayerPanel.Artwork) 1f else 0f, Motion.Settle, label = "cover")
     LaunchedEffect(Unit) { snapshotFlow { cover }.collect(onCoverShowing) }
@@ -184,65 +191,99 @@ private fun PlayerContent(
                     PlayerPanel.Queue -> "Antrean"
                 },
                 style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             TempoChip(onClick = onOpenEffects)
+            SleepButton(sleep)
             IconButton(onClick = onOpenEffects) { Icon(Icons.Rounded.Tune, "Efek audio") }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(
-                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .aspectRatio(1f)
-                        .fillMaxSize()
-                        .onGloballyPositioned { sheet.largeImage = it.boundsInRoot() }
-                        .swipeSongs(enabled = panel == PlayerPanel.Artwork, player::previous, player::next),
+        // HP mendatar: sampul di kiri, tombol di kanan. Bertumpuk tidak muat.
+        val window = LocalConfiguration.current
+        if (window.screenWidthDp > window.screenHeightDp) {
+            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PlayerStage(song, sheet, panel, Modifier.weight(0.8f).fillMaxHeight())
+                PlayerControls(
+                    song, forward, sheet, beat, panel, { panel = it },
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 )
             }
-            AnimatedContent(
-                panel,
-                Modifier.enterWith(sheet, 0.dp),
-                transitionSpec = {
-                    (fadeIn(tween(200)) + scaleIn(Motion.Settle, initialScale = 0.94f)) togetherWith fadeOut(tween(110))
-                },
-                label = "panel",
-            ) { shown ->
-                when (shown) {
-                    PlayerPanel.Artwork -> Spacer(Modifier.fillMaxSize())
-                    PlayerPanel.Lyrics -> Box(
-                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
-                    ) { LyricsView(song) }
-                    PlayerPanel.Queue -> Box(
-                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
-                    ) { QueueView() }
-                }
+        } else {
+            PlayerStage(song, sheet, panel, Modifier.weight(1f).fillMaxWidth())
+            PlayerControls(song, forward, sheet, beat, panel, { panel = it }, Modifier)
+        }
+    }
+}
+
+/** Tempat sampul, atau lirik/antrean yang menggantikannya. */
+@Composable
+private fun PlayerStage(song: Song, sheet: MorphSheetState, panel: PlayerPanel, modifier: Modifier) {
+    val player = LocalPlayer.current
+    Box(modifier) {
+        Box(
+            Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .aspectRatio(1f)
+                    .fillMaxSize()
+                    .onGloballyPositioned { sheet.largeImage = it.boundsInRoot() }
+                    .swipeSongs(enabled = panel == PlayerPanel.Artwork, player::previous, player::next),
+            )
+        }
+        AnimatedContent(
+            panel,
+            Modifier.enterWith(sheet, 0.dp),
+            transitionSpec = {
+                (fadeIn(tween(200)) + scaleIn(Motion.Settle, initialScale = 0.94f)) togetherWith fadeOut(tween(110))
+            },
+            label = "panel",
+        ) { shown ->
+            when (shown) {
+                PlayerPanel.Artwork -> Spacer(Modifier.fillMaxSize())
+                PlayerPanel.Lyrics -> Box(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
+                ) { LyricsView(song) }
+                PlayerPanel.Queue -> Box(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).glass(),
+                ) { QueueView() }
             }
         }
+    }
+}
 
-        Column(Modifier.enterWith(sheet, 70.dp)) {
-            SongInfo(song, forward)
-            SeekBar(song, sheet, beat, onSeek = player::seekTo)
-            Controls(beat)
-            AppVolumeRow()
+@Composable
+private fun PlayerControls(
+    song: Song,
+    forward: Boolean,
+    sheet: MorphSheetState,
+    beat: () -> Float,
+    panel: PlayerPanel,
+    onPanel: (PlayerPanel) -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.enterWith(sheet, 70.dp)) {
+        SongInfo(song, forward)
+        SeekBar(song, sheet, beat, onSeek = LocalPlayer.current::seekTo)
+        Controls(beat)
+        AppVolumeRow()
 
-            Row(
-                Modifier
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
-                    .fillMaxWidth()
-                    .glass(radius = 28.dp)
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                PanelToggle(Icons.Rounded.Lyrics, "Lirik", panel == PlayerPanel.Lyrics) {
-                    panel = if (panel == PlayerPanel.Lyrics) PlayerPanel.Artwork else PlayerPanel.Lyrics
-                }
-                PanelToggle(Icons.AutoMirrored.Rounded.QueueMusic, "Antrean", panel == PlayerPanel.Queue) {
-                    panel = if (panel == PlayerPanel.Queue) PlayerPanel.Artwork else PlayerPanel.Queue
-                }
+        Row(
+            Modifier
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .glass(radius = 28.dp)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            PanelToggle(Icons.Rounded.Lyrics, "Lirik", panel == PlayerPanel.Lyrics) {
+                onPanel(if (panel == PlayerPanel.Lyrics) PlayerPanel.Artwork else PlayerPanel.Lyrics)
+            }
+            PanelToggle(Icons.AutoMirrored.Rounded.QueueMusic, "Antrean", panel == PlayerPanel.Queue) {
+                onPanel(if (panel == PlayerPanel.Queue) PlayerPanel.Artwork else PlayerPanel.Queue)
             }
         }
     }

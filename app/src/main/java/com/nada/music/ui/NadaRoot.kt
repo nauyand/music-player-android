@@ -74,6 +74,8 @@ import com.nada.music.ui.player.TravellingCover
 import com.nada.music.ui.player.rememberBeat
 import com.nada.music.ui.player.rememberSongDirection
 import com.nada.music.ui.search.SearchScreen
+import com.nada.music.ui.sleep.SleepScreen
+import com.nada.music.ui.sleep.SleepSheetState
 
 private object Routes {
     const val HOME = "home"
@@ -107,6 +109,7 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
     val dock = rememberDockState(sheet)
     val backdrop = rememberGlassBackdrop()
     var effectsOpen by remember { mutableStateOf(false) }
+    val sleep = remember { SleepSheetState() }
     // Dibuka lagi setelah layar diputar, begitu lagunya diketahui.
     var reopenPlayer by rememberSaveable { mutableStateOf(false) }
 
@@ -120,6 +123,7 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
         dock.hasMini = currentSong != null
         if (currentSong == null) {
             effectsOpen = false
+            sleep.close()
             sheet.reset()
         } else {
             if (reopenPlayer) sheet.open()
@@ -136,6 +140,7 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
     LaunchedEffect(sharedLink) {
         if (sharedLink == null) return@LaunchedEffect
         effectsOpen = false
+        sleep.close()
         if (sheet.isOpen) sheet.close()
         if (nav.currentDestination?.route != Routes.SEARCH) nav.switchTab(Routes.SEARCH)
     }
@@ -146,7 +151,7 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
         backStack?.destination?.hierarchy?.any { it.route == tab.route } == true
     }.takeIf { it >= 0 } ?: if (route == Routes.PLAYLIST) 2 else 0
 
-    // Urutan tumpukan: isi layar → kaca → isi pemutar → kilau kaca → ikon dock → sampul → efek.
+    // Urutan tumpukan: isi layar → kaca → isi pemutar → kilau kaca → ikon dock → sampul → efek → timer tidur.
     Box(Modifier.fillMaxSize().onSizeChanged { screenHeightPx = it.height }) {
         BehindSheet(sheet, backdrop) {
             AmbientBackground(artworkColors)
@@ -182,20 +187,23 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
 
         DockBackdrop(dock, backdrop)
         val isPlaying by player.isPlaying.collectAsState()
-        val beat = rememberBeat(active = sheet.isOpen && !effectsOpen && currentSong != null, playing = isPlaying)
+        val beat = rememberBeat(active = sheet.isOpen && !effectsOpen && !sleep.covers && currentSong != null, playing = isPlaying)
         val coverShowing = remember { mutableFloatStateOf(1f) }
         currentSong?.let { song ->
-            PlayerScreen(
-                song = song,
-                forward = forward,
-                colors = artworkColors,
-                sheet = sheet,
-                covered = effectsOpen,
-                screenHeight = screenHeightPx.toFloat(),
-                beat = beat::floatValue,
-                onCoverShowing = { coverShowing.floatValue = it },
-                onOpenEffects = { effectsOpen = true },
-            )
+            Box(Modifier.placeIf { !sleep.covers }) {
+                PlayerScreen(
+                    song = song,
+                    forward = forward,
+                    colors = artworkColors,
+                    sheet = sheet,
+                    covered = effectsOpen || sleep.isOpen,
+                    screenHeight = screenHeightPx.toFloat(),
+                    beat = beat::floatValue,
+                    sleep = sleep,
+                    onCoverShowing = { coverShowing.floatValue = it },
+                    onOpenEffects = { effectsOpen = true },
+                )
+            }
         }
         DockLight(dock, selectedTab)
         Column(
@@ -214,7 +222,11 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
             }
             DockTabs(dock, tabs, selectedTab) { nav.switchTab(it.route) }
         }
-        currentSong?.let { TravellingCover(sheet, it, forward, coverShowing::floatValue, beat::floatValue) }
+        currentSong?.let {
+            Box(Modifier.placeIf { !sleep.covers }) {
+                TravellingCover(sheet, it, forward, coverShowing::floatValue, beat::floatValue)
+            }
+        }
 
         // Baru didaftarkan saat terbuka, supaya menang atas tombol kembali milik layar di baliknya.
         if (sheet.isOpen) BackHandler { sheet.close() }
@@ -228,6 +240,7 @@ fun NadaRoot(openPlayerRequest: MutableState<Boolean>) {
             BackHandler { effectsOpen = false }
             EffectsScreen(colors = artworkColors, onClose = { effectsOpen = false })
         }
+        SleepScreen(sleep, artworkColors)
     }
 }
 

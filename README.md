@@ -16,6 +16,13 @@ Dibuat dengan Kotlin, Jetpack Compose, Media3 (ExoPlayer), Room, dan NewPipeExtr
   penyanyi lain, bukan sisa hasil pencarian. Satu penyanyi paling banyak dua lagu setiap 10 lagu tambahan.
 - **Volume aplikasi**: slider di layar pemutar mengatur volume Nautify saja, terpisah dari volume media HP.
   Yang terdengar adalah volume media × volume aplikasi.
+- **Timer tidur** (ikon bulan di layar pemutar), dengan tiga cara berhenti:
+  - *Waktu*: 5–120 menit, geser bulannya di cincin atau pilih angka siap pakai;
+  - *HP diam*: berhenti setelah HP tidak bergerak selama waktu yang dipilih. Tiap HP bergerak, disentuh, atau
+    lagunya diganti, hitungannya mulai lagi (`playback/PhoneMovement.kt`, sensor akselerometer);
+  - *Akhir lagu*: berhenti setelah lagu yang sedang diputar.
+  - Di menit terakhir musik mengecil pelan-pelan lalu dijeda. Volume kembali normal untuk pemutaran berikutnya.
+  - Perintah Jarvis seperti "matikan musik dalam 30 menit" memakai timer yang sama.
 - **Lagu tidak terlewat diam-diam**: saat internet putus, lagu menunggu lalu lanjut sendiri. URL yang ditolak dan
   cache yang rusak diambil ulang. Kalau lagunya memang tidak tersedia, alasannya tampil di layar pemutar.
 - **Playlist & favorit lokal**: buat, ganti nama, dan hapus playlist; tandai lagu favorit. Riwayat dan
